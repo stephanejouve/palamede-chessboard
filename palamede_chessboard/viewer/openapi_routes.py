@@ -50,7 +50,19 @@ TOKEN_ROUTES = {
     ("post", "/api/coach/exercises/{exercise_id}/answer"),
     ("get", "/api/coach/progress"),
     ("get", "/api/coach/reports/{game_id}"),
+    ("get", "/api/admin/players"),
+    ("post", "/api/admin/players/{player_id}/disable"),
+    ("post", "/api/admin/players/{player_id}/enable"),
+    ("post", "/api/admin/players/{player_id}/delete"),
+    ("post", "/api/admin/players/{player_id}/tokens/{token_id}/revoke"),
 }
+
+_ADMIN_PROOF = (
+    "Corps `{recovery}` : le jeton de récupération de l'administrateur, redemandé à chaque "
+    "action ; faux, 403, et après cinq par minute, 429. Réservé à la page du viewer "
+    "(`Origin`), écrit au journal d'administration avant d'être fait (journal illisible : "
+    "503) (#362)."
+)
 
 #: (summary, description, tag)
 DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
@@ -235,7 +247,9 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
     ("delete", "/api/me/tokens/{token_id}"): (
         "Révoquer un de mes jetons",
         "Révoque un jeton du joueur du jeton, avec effet immédiat. Le jeton d'un autre joueur "
-        "répond 404, comme un numéro inconnu (#351).",
+        "répond 404, comme un numéro inconnu (#351). Le dernier jeton du compte (hors "
+        "invitations) répond 409 avec un avertissement tant que `?confirm_last=true` n'est pas "
+        "donné : sans lui, le compte ne s'ouvre plus qu'avec un jeton de l'exploitant (#362).",
         "joueurs",
     ),
     ("post", "/api/session"): (
@@ -299,6 +313,36 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "geste à part (#351).",
         "joueurs",
     ),
+    ("get", "/api/admin/players"): (
+        "Comptes (administration)",
+        "Pour un administrateur seulement (drapeau posé par l'exploitant, 403 sinon) : tous les "
+        "comptes sans empreinte de jeton, et `in_games` pour ceux qu'une partie nomme, qui ne "
+        "peuvent être que désactivés (#362).",
+        "joueurs",
+    ),
+    ("post", "/api/admin/players/{player_id}/disable"): (
+        "Désactiver un compte",
+        "Révoque tous les jetons du compte et le marque désactivé ; le nom reste. Pas sur son "
+        "propre compte (409). " + _ADMIN_PROOF,
+        "joueurs",
+    ),
+    ("post", "/api/admin/players/{player_id}/enable"): (
+        "Réactiver un compte",
+        "Lève la marque ; les jetons révoqués le restent, un nouveau s'émet à part. "
+        + _ADMIN_PROOF,
+        "joueurs",
+    ),
+    ("post", "/api/admin/players/{player_id}/delete"): (
+        "Supprimer un compte",
+        "Supprime un compte qu'aucune partie ne nomme (sinon 409) et libère son nom. Pas sur "
+        "son propre compte (409). " + _ADMIN_PROOF,
+        "joueurs",
+    ),
+    ("post", "/api/admin/players/{player_id}/tokens/{token_id}/revoke"): (
+        "Révoquer le jeton d'un compte",
+        "Révoque un jeton du compte ; un jeton qu'il n'a pas : 404. " + _ADMIN_PROOF,
+        "joueurs",
+    ),
 }
 
 #: Success response schema of the JSON routes.
@@ -324,6 +368,11 @@ OK_SCHEMAS = {
     ("post", "/api/device/lookup"): "PairingRequest",
     ("post", "/api/device/approve"): "PairingAnswer",
     ("get", "/api/games/{game_id}/seat"): "Seat",
+    ("get", "/api/admin/players"): "AdminPlayers",
+    ("post", "/api/admin/players/{player_id}/disable"): "AdminAction",
+    ("post", "/api/admin/players/{player_id}/enable"): "AdminAction",
+    ("post", "/api/admin/players/{player_id}/delete"): "AdminAction",
+    ("post", "/api/admin/players/{player_id}/tokens/{token_id}/revoke"): "AdminAction",
 }
 
 #: Routes whose success is not JSON.
@@ -370,12 +419,16 @@ EXTRA_ERRORS = {
     ("post", "/api/coach/exercises/{exercise_id}/start"): ["404", "409"],
     ("post", "/api/coach/exercises/{exercise_id}/answer"): ["404", "409", "422"],
     ("get", "/api/coach/reports/{game_id}"): ["400", "404"],
-    ("delete", "/api/me/tokens/{token_id}"): ["404"],
+    ("delete", "/api/me/tokens/{token_id}"): ["404", "409"],
     ("post", "/api/session"): ["401", "403", "422", "429", "503"],
     ("post", "/api/session/logout"): ["403"],
     ("post", "/api/players"): ["400", "403", "409", "422", "429", "503"],
     ("post", "/api/device/code"): ["422", "429", "503"],
     ("post", "/api/device/token"): ["400", "422", "429", "503"],
+    ("post", "/api/admin/players/{player_id}/disable"): ["404", "409", "422", "429"],
+    ("post", "/api/admin/players/{player_id}/enable"): ["404", "422", "429"],
+    ("post", "/api/admin/players/{player_id}/delete"): ["404", "409", "422", "429"],
+    ("post", "/api/admin/players/{player_id}/tokens/{token_id}/revoke"): ["404", "422", "429"],
     ("post", "/api/device/lookup"): ["404", "422", "429"],
     ("post", "/api/device/approve"): ["404", "422", "429"],
 }

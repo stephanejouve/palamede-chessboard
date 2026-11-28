@@ -31,6 +31,7 @@ from palamede_chessboard.viewer.models import (
     VIEWER_ROLES,
 )
 from palamede_chessboard.viewer.routers import (
+    build_admin_router,
     build_coach_router,
     build_devices_router,
     build_elo_router,
@@ -43,6 +44,19 @@ from palamede_chessboard.viewer.routers import (
 from palamede_chessboard.viewer.session import SessionMiddleware
 
 log = logging.getLogger(__name__)
+
+#: The per-domain routers, mounted in this order.
+ROUTERS = (
+    build_games_router,
+    build_positions_router,
+    build_realtime_router,
+    build_elo_router,
+    build_players_router,
+    build_devices_router,
+    build_coach_router,
+    build_lessons_router,
+    build_admin_router,
+)
 
 #: Entry templates of the page's scripts, served under /assets/ (#59).
 ASSET_TEMPLATES = ("viewer.js", "board.js", "appairer.js")
@@ -171,14 +185,8 @@ def build_app() -> FastAPI:
     }
     _serve_files(app, f"/vendor/chessground@{CHESSGROUND_VERSION}", vendor)
 
-    app.include_router(build_games_router())
-    app.include_router(build_positions_router())
-    app.include_router(build_realtime_router())
-    app.include_router(build_elo_router())
-    app.include_router(build_players_router())
-    app.include_router(build_devices_router())
-    app.include_router(build_coach_router())
-    app.include_router(build_lessons_router())
+    for build_router in ROUTERS:
+        app.include_router(build_router())
     # The session cookie as the Bearer token every route reads (#351).
     app.add_middleware(SessionMiddleware)
     return app

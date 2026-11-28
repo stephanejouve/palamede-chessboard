@@ -11,7 +11,8 @@ Endpoints covered :
 * ``DELETE /api/me/tokens/{token_id}`` — revokes one of **its own**
   tokens, with immediate effect ; another player's token is a 404, as an
   unknown one (#351 §6). Revoking the session's own token also expires
-  the cookie.
+  the cookie. The account's last way in is a 409 until
+  ``?confirm_last=true`` (#362, owner 21/11).
 * ``POST /api/session`` — the token pasted with 🔑, of the account's
   classes or ``recovery``, is exchanged for a new ``browser`` token in the
   session cookie (#351 §2, see :mod:`palamede_chessboard.viewer.session`).
@@ -50,6 +51,10 @@ log = logging.getLogger(__name__)
 UNAUTHENTICATED = "Jeton de joueur requis ou invalide (bouton 🔑)"
 REGISTRY_UNREADABLE = "Registre des joueurs illisible"
 NO_SUCH_TOKEN = "Aucun jeton de ce numéro pour ce joueur"
+LAST_TOKEN = (
+    "C'est votre dernier jeton : sans lui, le compte ne s'ouvre plus qu'avec un jeton émis "
+    "par l'exploitant. Confirmez pour le révoquer quand même."
+)
 TOO_MANY = "Trop d'essais de connexion : réessayez dans une minute"
 TOO_MANY_SIGNUPS = "Trop d'inscriptions : réessayez plus tard"
 #: The classes that may open a browser session : the account's own, and the
@@ -102,13 +107,14 @@ def build_players_router() -> APIRouter:
         return {"player": use.player_id, "tokens": listed}
 
     @router.delete("/api/me/tokens/{token_id}")
-    def revoke_my_token(token_id: str, request: Request, response: Response) -> dict:
-        """Revoke one of the player's own tokens ; 404 for any other."""
+    def revoke_my_token(
+        token_id: str, request: Request, response: Response, confirm_last: bool = False
+    ) -> dict:
+        """Revoke one of the player's own tokens ; 404 for any other, 409 for the last unconfirmed."""
         use = _token_use(request)
         gdir = _games_dir()
         try:
-            if not any(t["id"] == token_id for t in registry.tokens_of(gdir, use.player_id)):
-                raise HTTPException(404, NO_SUCH_TOKEN)
+            _check_revocable(registry.tokens_of(gdir, use.player_id), token_id, confirm_last)
             registry.revoke_token(gdir, use.player_id, token_id)
         except registry.RegistryError as exc:
             log.warning("DELETE /api/me/tokens/%s : registry unreadable (%s)", token_id, exc)
@@ -195,6 +201,20 @@ def new_recovery(request: Request, response: Response) -> dict:
         log.warning("/api/me/recovery : registry unreadable (%s)", exc)
         raise HTTPException(503, REGISTRY_UNREADABLE) from exc
     return {"player": use.player_id, "recovery": recovery}
+
+
+def _check_revocable(listed: list[dict], token_id: str, confirm_last: bool) -> None:
+    """404 for a token the player does not have ; 409 for their last way in, unless confirmed.
+
+    The last live token but invitations (``guest``) : once revoked, the
+    account cannot be opened again but by a token the operator issues
+    (owner, 21/11). The player is warned and must confirm (``confirm_last``).
+    """
+    if not any(t["id"] == token_id for t in listed):
+        raise HTTPException(404, NO_SUCH_TOKEN)
+    left = [t for t in listed if t["revoked"] is None and t["class"] != "guest"]
+    if not confirm_last and [t["id"] for t in left] == [token_id]:
+        raise HTTPException(409, LAST_TOKEN)
 
 
 def _same_page(request: Request) -> None:

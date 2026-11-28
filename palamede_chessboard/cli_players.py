@@ -10,6 +10,8 @@ Usage ::
     palamede-players disable tester
     palamede-players enable tester
     palamede-players delete tester --dry-run
+    palamede-players admin owner
+    palamede-players admin owner --remove
     palamede-players relay-teams chessnut-stephane-008g --black leader,admin,junior,cd --dry-run
 
 The games directory comes from ``MCP_CHESSBOARD_GAMES_DIR`` (or
@@ -20,7 +22,9 @@ again afterwards — only its id, label and dates.
 
 ``disable`` revokes every token of the account and keeps its name ;
 ``enable`` undoes it, a new token being issued apart. ``delete`` removes
-an account that no game names, and frees its name (#362).
+an account that no game names, and frees its name (#362). ``admin``
+makes a ``human`` account an administrator of the viewer's page, the only
+way to : no route sets it.
 """
 
 from __future__ import annotations
@@ -73,6 +77,9 @@ def _build_parser() -> argparse.ArgumentParser:
     delete = sub.add_parser("delete", help="delete an account no game names, free its name")
     delete.add_argument("player")
     delete.add_argument("--dry-run", action="store_true", help="check only, write nothing")
+    admin = sub.add_parser("admin", help="make a human account an administrator of the page")
+    admin.add_argument("player")
+    admin.add_argument("--remove", action="store_true", help="take the administration back")
 
     relay = sub.add_parser(
         "relay-teams", help="arbiter : add the teams of a relay game created before #281, once"
@@ -141,6 +148,9 @@ def _run(args: argparse.Namespace, games_dir: Path) -> None:
         player_id = delete_account(games_dir, args.player, dry_run=args.dry_run)
         outcome = "supprimable (rien écrit)" if args.dry_run else "supprimé, nom libéré"
         print(f"compte {player_id} {outcome}", file=sys.stderr)
+    elif args.command == "admin":
+        registry.set_admin(games_dir, args.player, admin=not args.remove)
+        print("administration retirée" if args.remove else "administrateur", file=sys.stderr)
     elif args.command == "relay-teams":
         done = backfill_teams(
             games_dir,

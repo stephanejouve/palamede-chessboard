@@ -31,6 +31,10 @@ written before the classes has none and is read as ``api``.
   :func:`verify` for them by name. Fail-closed : a route that forgets them
   refuses them.
 
+An **administrator** (#362) is a ``human`` account whose ``admin`` is
+``true``, set only by :func:`set_admin` (the operator's ``palamede-players
+admin``), never by a route ; :func:`is_admin` is fail-closed.
+
 A **disabled** account (#362) keeps its entry and its name, its tokens
 all revoked : :func:`verify` refuses it, :func:`issue_token` and
 :func:`replace_token` issue nothing until :func:`enable_player`.
@@ -351,6 +355,33 @@ def enable_player(games_dir: Path, raw_id: object) -> None:
             _save(games_dir, raw)
 
 
+def set_admin(games_dir: Path, raw_id: object, *, admin: bool) -> None:
+    """Make ``raw_id`` an administrator, or not (#362) ; a ``human`` account only."""
+    player_id = player_id_of(raw_id)
+    with _writing(games_dir):
+        raw = load(games_dir)
+        player = raw["players"].get(player_id)
+        if player is None:
+            raise RegistryError(f"unknown player {player_id!r}")
+        if admin and player.get("kind") != "human":
+            raise RegistryError(f"player {player_id!r} is not human : no administration")
+        if admin:
+            player["admin"] = True
+        elif player.pop("admin", None) is None:
+            return
+        _save(games_dir, raw)
+
+
+def is_admin(player: dict | None) -> bool:
+    """``True`` only for an enabled ``human`` account whose ``admin`` is exactly ``true``."""
+    return bool(
+        player
+        and player.get("admin") is True
+        and player.get("kind") == "human"
+        and not player.get("disabled")
+    )
+
+
 def remove_player(games_dir: Path, raw_id: object) -> None:
     """Remove ``raw_id``'s entry and its tokens (#362) ; :mod:`.accounts` checks the games first."""
     player_id = player_id_of(raw_id)
@@ -440,6 +471,7 @@ def public_view(player_id: str, player: dict) -> dict:
         "kind": player.get("kind"),
         "created": player.get("created"),
         "disabled": player.get("disabled"),
+        "admin": is_admin(player),
         "tokens": [public_token(t) for t in player.get("tokens", [])],
     }
 
