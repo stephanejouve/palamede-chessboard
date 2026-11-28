@@ -6,6 +6,8 @@ Assembled by :mod:`palamede_chessboard.viewer.openapi_doc`.
 
 from __future__ import annotations
 
+from palamede_chessboard.viewer import openapi_admin as admin
+
 SERVER = "https://chess.alliancejr.eu"
 
 DESCRIPTION = (
@@ -50,19 +52,7 @@ TOKEN_ROUTES = {
     ("post", "/api/coach/exercises/{exercise_id}/answer"),
     ("get", "/api/coach/progress"),
     ("get", "/api/coach/reports/{game_id}"),
-    ("get", "/api/admin/players"),
-    ("post", "/api/admin/players/{player_id}/disable"),
-    ("post", "/api/admin/players/{player_id}/enable"),
-    ("post", "/api/admin/players/{player_id}/delete"),
-    ("post", "/api/admin/players/{player_id}/tokens/{token_id}/revoke"),
-}
-
-_ADMIN_PROOF = (
-    "Corps `{recovery}` : le jeton de récupération de l'administrateur, redemandé à chaque "
-    "action ; faux, 403, et après cinq par minute, 429. Réservé à la page du viewer "
-    "(`Origin`), écrit au journal d'administration avant d'être fait (journal illisible : "
-    "503) (#362)."
-)
+} | admin.TOKEN_ROUTES
 
 #: (summary, description, tag)
 DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
@@ -313,37 +303,7 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "geste à part (#351).",
         "joueurs",
     ),
-    ("get", "/api/admin/players"): (
-        "Comptes (administration)",
-        "Pour un administrateur seulement (drapeau posé par l'exploitant, 403 sinon) : tous les "
-        "comptes sans empreinte de jeton, et `in_games` pour ceux qu'une partie nomme, qui ne "
-        "peuvent être que désactivés (#362).",
-        "joueurs",
-    ),
-    ("post", "/api/admin/players/{player_id}/disable"): (
-        "Désactiver un compte",
-        "Révoque tous les jetons du compte et le marque désactivé ; le nom reste. Pas sur son "
-        "propre compte (409). " + _ADMIN_PROOF,
-        "joueurs",
-    ),
-    ("post", "/api/admin/players/{player_id}/enable"): (
-        "Réactiver un compte",
-        "Lève la marque ; les jetons révoqués le restent, un nouveau s'émet à part. "
-        + _ADMIN_PROOF,
-        "joueurs",
-    ),
-    ("post", "/api/admin/players/{player_id}/delete"): (
-        "Supprimer un compte",
-        "Supprime un compte qu'aucune partie ne nomme (sinon 409) et libère son nom. Pas sur "
-        "son propre compte (409). " + _ADMIN_PROOF,
-        "joueurs",
-    ),
-    ("post", "/api/admin/players/{player_id}/tokens/{token_id}/revoke"): (
-        "Révoquer le jeton d'un compte",
-        "Révoque un jeton du compte ; un jeton qu'il n'a pas : 404. " + _ADMIN_PROOF,
-        "joueurs",
-    ),
-}
+} | admin.DOCS
 
 #: Success response schema of the JSON routes.
 OK_SCHEMAS = {
@@ -368,12 +328,7 @@ OK_SCHEMAS = {
     ("post", "/api/device/lookup"): "PairingRequest",
     ("post", "/api/device/approve"): "PairingAnswer",
     ("get", "/api/games/{game_id}/seat"): "Seat",
-    ("get", "/api/admin/players"): "AdminPlayers",
-    ("post", "/api/admin/players/{player_id}/disable"): "AdminAction",
-    ("post", "/api/admin/players/{player_id}/enable"): "AdminAction",
-    ("post", "/api/admin/players/{player_id}/delete"): "AdminAction",
-    ("post", "/api/admin/players/{player_id}/tokens/{token_id}/revoke"): "AdminAction",
-}
+} | admin.OK_SCHEMAS
 
 #: Routes whose success is not JSON.
 MEDIA_TYPES = {
@@ -425,13 +380,9 @@ EXTRA_ERRORS = {
     ("post", "/api/players"): ["400", "403", "409", "422", "429", "503"],
     ("post", "/api/device/code"): ["422", "429", "503"],
     ("post", "/api/device/token"): ["400", "422", "429", "503"],
-    ("post", "/api/admin/players/{player_id}/disable"): ["404", "409", "422", "429"],
-    ("post", "/api/admin/players/{player_id}/enable"): ["404", "422", "429"],
-    ("post", "/api/admin/players/{player_id}/delete"): ["404", "409", "422", "429"],
-    ("post", "/api/admin/players/{player_id}/tokens/{token_id}/revoke"): ["404", "422", "429"],
     ("post", "/api/device/lookup"): ["404", "422", "429"],
     ("post", "/api/device/approve"): ["404", "422", "429"],
-}
+} | admin.EXTRA_ERRORS
 
 #: Token routes that never answer 403. Reads only : a write authenticated by
 #: the session cookie is refused (403) when it does not come from the page (#351).
