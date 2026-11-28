@@ -6,6 +6,8 @@ Assembled by :mod:`palamede_chessboard.viewer.openapi_doc`.
 
 from __future__ import annotations
 
+from palamede_chessboard.viewer import openapi_admin as admin
+
 SERVER = "https://chess.alliancejr.eu"
 
 DESCRIPTION = (
@@ -50,7 +52,7 @@ TOKEN_ROUTES = {
     ("post", "/api/coach/exercises/{exercise_id}/answer"),
     ("get", "/api/coach/progress"),
     ("get", "/api/coach/reports/{game_id}"),
-}
+} | admin.TOKEN_ROUTES
 
 #: (summary, description, tag)
 DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
@@ -235,7 +237,9 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
     ("delete", "/api/me/tokens/{token_id}"): (
         "Révoquer un de mes jetons",
         "Révoque un jeton du joueur du jeton, avec effet immédiat. Le jeton d'un autre joueur "
-        "répond 404, comme un numéro inconnu (#351).",
+        "répond 404, comme un numéro inconnu (#351). Le dernier jeton du compte (hors "
+        "invitations) répond 409 avec un avertissement tant que `?confirm_last=true` n'est pas "
+        "donné : sans lui, le compte ne s'ouvre plus qu'avec un jeton de l'exploitant (#362).",
         "joueurs",
     ),
     ("post", "/api/session"): (
@@ -299,7 +303,7 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "geste à part (#351).",
         "joueurs",
     ),
-}
+} | admin.DOCS
 
 #: Success response schema of the JSON routes.
 OK_SCHEMAS = {
@@ -324,7 +328,7 @@ OK_SCHEMAS = {
     ("post", "/api/device/lookup"): "PairingRequest",
     ("post", "/api/device/approve"): "PairingAnswer",
     ("get", "/api/games/{game_id}/seat"): "Seat",
-}
+} | admin.OK_SCHEMAS
 
 #: Routes whose success is not JSON.
 MEDIA_TYPES = {
@@ -370,7 +374,7 @@ EXTRA_ERRORS = {
     ("post", "/api/coach/exercises/{exercise_id}/start"): ["404", "409"],
     ("post", "/api/coach/exercises/{exercise_id}/answer"): ["404", "409", "422"],
     ("get", "/api/coach/reports/{game_id}"): ["400", "404"],
-    ("delete", "/api/me/tokens/{token_id}"): ["404"],
+    ("delete", "/api/me/tokens/{token_id}"): ["404", "409"],
     ("post", "/api/session"): ["401", "403", "422", "429", "503"],
     ("post", "/api/session/logout"): ["403"],
     ("post", "/api/players"): ["400", "403", "409", "422", "429", "503"],
@@ -378,7 +382,7 @@ EXTRA_ERRORS = {
     ("post", "/api/device/token"): ["400", "422", "429", "503"],
     ("post", "/api/device/lookup"): ["404", "422", "429"],
     ("post", "/api/device/approve"): ["404", "422", "429"],
-}
+} | admin.EXTRA_ERRORS
 
 #: Token routes that never answer 403. Reads only : a write authenticated by
 #: the session cookie is refused (403) when it does not come from the page (#351).

@@ -69,6 +69,10 @@ _BROWSER_SESSION = (
     "#351 : le cookie de session d'un navigateur ; un agent envoie son jeton en Bearer à "
     "chaque appel."
 )
+_ADMIN = (
+    "#362 : l'administration des comptes se fait depuis la page du viewer, jeton de "
+    "récupération de l'administrateur redemandé ; l'exploitant a palamede-players."
+)
 
 #: HTTP route without an MCP tool → why.
 ROUTES_WITHOUT_TOOL: dict[tuple[str, str], str] = {
@@ -112,6 +116,11 @@ ROUTES_WITHOUT_TOOL: dict[tuple[str, str], str] = {
         "#351 : l'inscription ouverte se fait depuis la page du viewer, qui reçoit le cookie ; "
         "un compte d'agent est créé par l'exploitant (palamede-players)."
     ),
+    ("get", "/api/admin/players"): _ADMIN,
+    ("post", "/api/admin/players/{player_id}/disable"): _ADMIN,
+    ("post", "/api/admin/players/{player_id}/enable"): _ADMIN,
+    ("post", "/api/admin/players/{player_id}/delete"): _ADMIN,
+    ("post", "/api/admin/players/{player_id}/tokens/{token_id}/revoke"): _ADMIN,
 }
 
 #: MCP tool without an HTTP route → why.

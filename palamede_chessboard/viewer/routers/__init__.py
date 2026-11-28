@@ -10,8 +10,10 @@ See each submodule for details :
 * :mod:`palamede_chessboard.viewer.routers.coach` — exercises and reports (#95).
 * :mod:`palamede_chessboard.viewer.routers.lessons` — lessons (#323).
 * :mod:`palamede_chessboard.viewer.routers.devices` — pairing a board (#351 §4, #227).
+* :mod:`palamede_chessboard.viewer.routers.admin` — administration of the accounts (#362).
 """
 
+from palamede_chessboard.viewer.routers.admin import build_admin_router
 from palamede_chessboard.viewer.routers.coach import build_coach_router
 from palamede_chessboard.viewer.routers.devices import build_devices_router
 from palamede_chessboard.viewer.routers.elo import build_elo_router
@@ -22,6 +24,7 @@ from palamede_chessboard.viewer.routers.positions import build_positions_router
 from palamede_chessboard.viewer.routers.realtime import build_realtime_router
 
 __all__ = [
+    "build_admin_router",
     "build_coach_router",
     "build_devices_router",
     "build_elo_router",

@@ -305,6 +305,40 @@ SCHEMAS: dict[str, dict] = {
         {"device_name": {"type": "string"}, "paired": {"type": "boolean"}},
         ["device_name", "paired"],
     ),
+    "AdminPlayers": _obj(
+        {
+            "admin": {"type": "string", "description": "l'administrateur de la requête"},
+            "players": {
+                "type": "array",
+                "items": _obj(
+                    {
+                        "player_id": {"type": "string"},
+                        "display_name": {"type": "string"},
+                        "kind": {"type": "string", "enum": ["agent", "human"]},
+                        "created": _STR_OR_NULL,
+                        "disabled": _STR_OR_NULL,
+                        "admin": {"type": "boolean"},
+                        "in_games": {
+                            "type": "boolean",
+                            "description": "une partie le nomme : désactivable, pas supprimable",
+                        },
+                        "tokens": {"type": "array", "items": {"type": "object"}},
+                    },
+                    ["player_id", "kind", "disabled", "admin", "in_games", "tokens"],
+                ),
+            },
+        },
+        ["admin", "players"],
+    ),
+    "AdminAction": _obj(
+        {
+            "admin": {"type": "string"},
+            "action": {"type": "string", "enum": ["disable", "enable", "delete", "revoke"]},
+            "target": {"type": "string"},
+            "token_id": {"type": "string"},
+        },
+        ["admin", "action", "target"],
+    ),
     "RecoveryToken": _obj(
         {
             "player": {"type": "string"},

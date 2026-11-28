@@ -100,3 +100,27 @@ def test_revoking_needs_an_account_token(client: TestClient, tokens: dict) -> No
 def test_an_unreadable_registry_is_a_503(client: TestClient, tokens: dict, games_dir: Path) -> None:
     registry.registry_path(games_dir).write_text("{", encoding="utf-8")
     assert client.get("/api/me/tokens", headers=_auth(tokens["api"])).status_code == 503
+
+
+def test_the_last_way_in_asks_for_a_confirmation(
+    client: TestClient, games_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#362 (owner, 21/11) : warned, then revoked only once confirmed ; a guest token does not count."""
+    monkeypatch.delenv(registry.REGISTRY_ENV, raising=False)
+    registry.add_player(games_dir, "lone-player", kind="human")
+    api = registry.issue_token(games_dir, "lone-player", label="cli")
+    registry.issue_token(games_dir, "lone-player", label="invité", token_class="guest")
+    target = f"/api/me/tokens/{_id(api)}"
+    r = client.delete(target, headers=_auth(api))
+    assert r.status_code == 409 and "dernier jeton" in r.json()["detail"]
+    assert registry.verify_token(games_dir, api) == "lone-player"
+    r = client.delete(target, params={"confirm_last": "true"}, headers=_auth(api))
+    assert r.status_code == 200
+    assert registry.verify_token(games_dir, api) is None
+
+
+def test_a_token_that_is_not_the_last_needs_no_confirmation(
+    client: TestClient, tokens: dict
+) -> None:
+    r = client.delete(f"/api/me/tokens/{_id(tokens['api'])}", headers=_auth(tokens["browser"]))
+    assert r.status_code == 200
