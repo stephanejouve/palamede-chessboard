@@ -74,6 +74,11 @@ _ADMIN = (
     "récupération de l'administrateur redemandé ; l'exploitant a palamede-players."
 )
 
+_REPERTOIRE = (
+    "#373 : le répertoire appartient au joueur du jeton ; ses outils MCP attendent que le MCP "
+    "refuse l'appelant non authentifié (mode strict, #268)."
+)
+
 #: HTTP route without an MCP tool → why.
 ROUTES_WITHOUT_TOOL: dict[tuple[str, str], str] = {
     ("get", "/"): "Page HTML du viewer.",
@@ -121,6 +126,10 @@ ROUTES_WITHOUT_TOOL: dict[tuple[str, str], str] = {
     ("post", "/api/admin/players/{player_id}/enable"): _ADMIN,
     ("post", "/api/admin/players/{player_id}/delete"): _ADMIN,
     ("post", "/api/admin/players/{player_id}/tokens/{token_id}/revoke"): _ADMIN,
+    ("get", "/api/me/repertoire"): _REPERTOIRE,
+    ("get", "/api/me/repertoire/{color}"): _REPERTOIRE,
+    ("put", "/api/me/repertoire/{color}"): _REPERTOIRE,
+    ("delete", "/api/me/repertoire/{color}"): _REPERTOIRE,
 }
 
 #: MCP tool without an HTTP route → why.

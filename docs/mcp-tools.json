@@ -1,5 +1,6 @@
 {
   "routes": [
+    "DELETE /api/me/repertoire/{color}",
     "DELETE /api/me/tokens/{token_id}",
     "GET /",
     "GET /api/admin/players",
@@ -16,6 +17,8 @@
     "GET /api/games/{game_id}/stream",
     "GET /api/health",
     "GET /api/me",
+    "GET /api/me/repertoire",
+    "GET /api/me/repertoire/{color}",
     "GET /api/me/tokens",
     "GET /api/piece.svg",
     "GET /api/positions",
@@ -46,7 +49,8 @@
     "POST /api/me/recovery",
     "POST /api/players",
     "POST /api/session",
-    "POST /api/session/logout"
+    "POST /api/session/logout",
+    "PUT /api/me/repertoire/{color}"
   ],
   "tools": [
     {
@@ -642,6 +646,7 @@
     }
   ],
   "routes_without_tool": {
+    "DELETE /api/me/repertoire/{color}": "#373 : le répertoire appartient au joueur du jeton ; ses outils MCP attendent que le MCP refuse l'appelant non authentifié (mode strict, #268).",
     "DELETE /api/me/tokens/{token_id}": "#351 : gérer ses jetons demande une identité, et le MCP n'authentifie pas encore (#34) ; un agent gère les siens par la commande palamede-players.",
     "GET /": "Page HTML du viewer.",
     "GET /api/admin/players": "#362 : l'administration des comptes se fait depuis la page du viewer, jeton de récupération de l'administrateur redemandé ; l'exploitant a palamede-players.",
@@ -651,6 +656,8 @@
     "GET /api/coach/reports/{game_id}": "#265 : le domaine coach (exercices, progression, rapports) n'a aucun outil MCP.",
     "GET /api/games/{game_id}/stream": "Server-Sent Events ; le MCP est en requête-réponse, un agent relit chess_view_state.",
     "GET /api/health": "Santé HTTP du viewer ; le serveur MCP répond sur /healthz.",
+    "GET /api/me/repertoire": "#373 : le répertoire appartient au joueur du jeton ; ses outils MCP attendent que le MCP refuse l'appelant non authentifié (mode strict, #268).",
+    "GET /api/me/repertoire/{color}": "#373 : le répertoire appartient au joueur du jeton ; ses outils MCP attendent que le MCP refuse l'appelant non authentifié (mode strict, #268).",
     "GET /api/me/tokens": "#351 : gérer ses jetons demande une identité, et le MCP n'authentifie pas encore (#34) ; un agent gère les siens par la commande palamede-players.",
     "GET /api/piece.svg": "Rendu SVG pour le navigateur.",
     "GET /api/positions": "#267 : pas d'équivalent direct ; chess_view_state donne l'historique SAN et les positions sont à recalculer.",
@@ -671,6 +678,7 @@
     "POST /api/me/recovery": "#351 : le jeton de récupération ne sert qu'à rouvrir une session de navigateur ; un agent n'en a pas l'usage.",
     "POST /api/players": "#351 : l'inscription ouverte se fait depuis la page du viewer, qui reçoit le cookie ; un compte d'agent est créé par l'exploitant (palamede-players).",
     "POST /api/session": "#351 : le cookie de session d'un navigateur ; un agent envoie son jeton en Bearer à chaque appel.",
-    "POST /api/session/logout": "#351 : le cookie de session d'un navigateur ; un agent envoie son jeton en Bearer à chaque appel."
+    "POST /api/session/logout": "#351 : le cookie de session d'un navigateur ; un agent envoie son jeton en Bearer à chaque appel.",
+    "PUT /api/me/repertoire/{color}": "#373 : le répertoire appartient au joueur du jeton ; ses outils MCP attendent que le MCP refuse l'appelant non authentifié (mode strict, #268)."
   }
 }
