@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.32.0...v0.33.0) (2026-12-10)
+
+
+### Features
+
+* **repertoire:** per-player opening repertoire, stored and served by token ([#373](https://github.com/stephanejouve/palamede-chessboard/issues/373), step 1) ([#374](https://github.com/stephanejouve/palamede-chessboard/issues/374)) ([8484061](https://github.com/stephanejouve/palamede-chessboard/commit/8484061762479655fce1607cddeefcd89af9de48))
+
 ## [0.32.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.31.0...v0.32.0) (2026-11-28)
 
 
