@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.31.0...v0.32.0) (2026-11-28)
+
+
+### Features
+
+* **admin:** administration of the accounts, the recovery token asked again for each action ([#362](https://github.com/stephanejouve/palamede-chessboard/issues/362)) ([#369](https://github.com/stephanejouve/palamede-chessboard/issues/369)) ([2acbad1](https://github.com/stephanejouve/palamede-chessboard/commit/2acbad1ba251802b703b13e0ca2bfd81cdcb0dfd))
+
 ## [0.31.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.30.0...v0.31.0) (2026-11-21)
 
 
