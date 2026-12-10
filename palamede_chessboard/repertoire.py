@@ -137,8 +137,9 @@ def _count(game: chess.pgn.Game) -> tuple[int, int]:
     return lines, positions
 
 
-def _summary(path: Path, color: str, text: str) -> Summary:
-    lines, positions = _count(parse(text))
+def _summary(path: Path, color: str, text: str, game: chess.pgn.Game | None = None) -> Summary:
+    """The summary of ``text`` stored at ``path`` ; ``game`` spares a second parse."""
+    lines, positions = _count(game if game is not None else parse(text))
     updated = datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat(timespec="seconds")
     return Summary(color, lines, positions, version_of(text), updated)
 
@@ -186,13 +187,14 @@ def write(
     games_dir: Path, player_id: str, color: str, text: str, *, if_match: str | None
 ) -> Summary:
     """Replace (or create) the player's repertoire for ``color`` ; the new summary."""
-    parse(text)
+    game = parse(text)
     path = path_of(games_dir, player_id, color)
     path.parent.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
     with _atomic.locked(path):
         _check_version(path, if_match)
         _atomic.write_text(path, text, mode=FILE_MODE)
-    return _summary(path, color, text)
+        # Under the lock : the date is the one of this write, not of a later one.
+        return _summary(path, color, text, game)
 
 
 def delete(games_dir: Path, player_id: str, color: str, *, if_match: str | None) -> None:
