@@ -7,6 +7,7 @@ Assembled by :mod:`palamede_chessboard.viewer.openapi_doc`.
 from __future__ import annotations
 
 from palamede_chessboard.viewer import openapi_admin as admin
+from palamede_chessboard.viewer import openapi_repertoire as repertoire
 
 SERVER = "https://chess.alliancejr.eu"
 
@@ -345,7 +346,9 @@ ERRORS = {
     "403": "Jeton valide, mais pas autorisé pour cette action",
     "404": "Partie ou ressource introuvable",
     "409": "Conflit avec l'état de la partie ou de l'exercice",
+    "412": "Version périmée : la ressource a changé depuis la lecture (If-Match)",
     "422": "Corps ou paramètre refusé",
+    "428": "Version requise : renvoyer l'ETag de la lecture en If-Match",
     "429": "Trop de parties en cours pour ce créateur",
     "503": "Registre, données ou moteur indisponibles côté serveur",
 }
@@ -394,3 +397,11 @@ NO_403 = {
 }
 
 CONDITIONAL = {("get", "/api/games"), ("get", "/api/positions")}
+
+# The repertoire routes (#373), annotated apart like the admin ones.
+TOKEN_ROUTES |= repertoire.TOKEN_ROUTES
+DOCS |= repertoire.DOCS
+OK_SCHEMAS |= repertoire.OK_SCHEMAS
+MEDIA_TYPES |= repertoire.MEDIA_TYPES
+EXTRA_ERRORS |= repertoire.EXTRA_ERRORS
+NO_403 |= repertoire.NO_403

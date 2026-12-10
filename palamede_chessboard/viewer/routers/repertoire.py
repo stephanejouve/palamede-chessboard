@@ -1,0 +1,121 @@
+"""Routes for the player's opening repertoire (#373, step 1).
+
+* ``GET /api/me/repertoire`` — per colour, what is stored (lines,
+  positions, version, date) or ``null``.
+* ``GET /api/me/repertoire/{color}`` — the PGN itself, its version in the
+  ``ETag`` header : the export, and the read before a write.
+* ``PUT /api/me/repertoire/{color}`` — body ``{pgn}`` : creates the colour,
+  or replaces it when ``If-Match`` names the version read (428 without it,
+  412 when it changed meanwhile). An invalid PGN is a 422, nothing written.
+* ``DELETE /api/me/repertoire/{color}`` — with ``If-Match`` too.
+
+The owner is the token's player (account classes : ``api``, ``browser``,
+``device``), never a name from the request ; a player reaches only their
+own repertoire, so there is no other player's id to guess. Same storage
+as the future MCP tools, which wait for the strict mode (#268).
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Literal
+
+from fastapi import APIRouter, Header, HTTPException, Request, Response
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from palamede_chessboard import repertoire
+from palamede_chessboard.viewer.models import _games_dir
+from palamede_chessboard.viewer.routers.players import player_of_token
+
+log = logging.getLogger(__name__)
+
+Color = Literal["white", "black"]
+PGN_MEDIA = "application/x-chess-pgn"
+
+
+class RepertoirePayload(BaseModel):
+    """Body of ``PUT /api/me/repertoire/{color}`` ; any other field is refused (422)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    pgn: str = Field(max_length=repertoire.MAX_BYTES)
+
+
+def _etag(version: str) -> str:
+    return f'"{version}"'
+
+
+def _version(if_match: str | None) -> str | None:
+    """The version named by ``If-Match``, quotes and weak prefix removed."""
+    if if_match is None:
+        return None
+    return if_match.strip().removeprefix("W/").strip('"')
+
+
+def _refused(exc: repertoire.RepertoireError) -> HTTPException:
+    if isinstance(exc, repertoire.NotFound):
+        return HTTPException(404, str(exc))
+    if isinstance(exc, repertoire.VersionRequired):
+        return HTTPException(428, str(exc))
+    if isinstance(exc, repertoire.StaleVersion):
+        return HTTPException(412, str(exc))
+    return HTTPException(422, str(exc))
+
+
+def build_repertoire_router() -> APIRouter:
+    """Return the ``repertoire`` ``APIRouter`` ready to mount on ``build_app``."""
+    router = APIRouter(tags=["repertoire"])
+
+    @router.get("/api/me/repertoire")
+    def my_repertoire(request: Request, response: Response) -> dict:
+        who = player_of_token(request)["player"]
+        response.headers["Cache-Control"] = "no-store"
+        return {"player": who, "colors": repertoire.overview(_games_dir(), who)}
+
+    @router.get("/api/me/repertoire/{color}")
+    def my_repertoire_pgn(color: Color, request: Request) -> PlainTextResponse:
+        who = player_of_token(request)["player"]
+        try:
+            text = repertoire.read(_games_dir(), who, color)
+        except repertoire.RepertoireError as exc:
+            raise _refused(exc) from exc
+        headers = {
+            "ETag": _etag(repertoire.version_of(text)),
+            "Cache-Control": "no-store",
+            "Content-Disposition": f'attachment; filename="repertoire-{who}-{color}.pgn"',
+        }
+        return PlainTextResponse(text, media_type=PGN_MEDIA, headers=headers)
+
+    @router.put("/api/me/repertoire/{color}")
+    def put_my_repertoire(
+        color: Color,
+        payload: RepertoirePayload,
+        request: Request,
+        response: Response,
+        if_match: str | None = Header(default=None),
+    ) -> dict:
+        who = player_of_token(request)["player"]
+        try:
+            summary = repertoire.write(
+                _games_dir(), who, color, payload.pgn, if_match=_version(if_match)
+            )
+        except repertoire.RepertoireError as exc:
+            raise _refused(exc) from exc
+        log.info("repertoire : %s wrote %s (%d lines)", who, color, summary.lines)
+        response.headers["ETag"] = _etag(summary.version)
+        return {"player": who, **summary.to_dict()}
+
+    @router.delete("/api/me/repertoire/{color}")
+    def delete_my_repertoire(
+        color: Color, request: Request, if_match: str | None = Header(default=None)
+    ) -> dict:
+        who = player_of_token(request)["player"]
+        try:
+            repertoire.delete(_games_dir(), who, color, if_match=_version(if_match))
+        except repertoire.RepertoireError as exc:
+            raise _refused(exc) from exc
+        log.info("repertoire : %s deleted %s", who, color)
+        return {"player": who, "color": color, "deleted": True}
+
+    return router

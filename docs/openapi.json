@@ -3709,6 +3709,387 @@
           }
         ]
       }
+    },
+    "/api/me/repertoire": {
+      "get": {
+        "tags": [
+          "joueurs"
+        ],
+        "summary": "Mon répertoire",
+        "operationId": "my_repertoire_api_me_repertoire_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Repertoire"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, révoqué ou inconnu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registre, données ou moteur indisponibles côté serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Par couleur (`white`, `black`), ce qui est rangé : nombre de lignes et de positions, version, date ; `null` si rien. Toujours le répertoire du joueur du jeton (#373).",
+        "security": [
+          {
+            "jetonJoueur": []
+          }
+        ]
+      }
+    },
+    "/api/me/repertoire/{color}": {
+      "get": {
+        "tags": [
+          "joueurs"
+        ],
+        "summary": "Exporter une couleur de mon répertoire",
+        "operationId": "my_repertoire_pgn_api_me_repertoire__color__get",
+        "parameters": [
+          {
+            "name": "color",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "white",
+                "black"
+              ],
+              "type": "string",
+              "title": "Color"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/x-chess-pgn": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, révoqué ou inconnu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Partie ou ressource introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registre, données ou moteur indisponibles côté serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Le PGN standard avec variantes, tel que rangé, et sa version dans l'en-tête `ETag`. 404 si la couleur est vide.",
+        "security": [
+          {
+            "jetonJoueur": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "joueurs"
+        ],
+        "summary": "Importer ou remplacer une couleur",
+        "operationId": "put_my_repertoire_api_me_repertoire__color__put",
+        "parameters": [
+          {
+            "name": "color",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "white",
+                "black"
+              ],
+              "type": "string",
+              "title": "Color"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepertoirePayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepertoireWritten"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, révoqué ou inconnu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Jeton valide, mais pas autorisé pour cette action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version périmée : la ressource a changé depuis la lecture (If-Match)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Version requise : renvoyer l'ETag de la lecture en If-Match",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registre, données ou moteur indisponibles côté serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Corps `{pgn}` : une seule partie, depuis la position initiale, au moins un coup ; sinon 422 et rien n'est écrit. `If-Match` : la version lue (l'`ETag` de la lecture). Sans elle, 428 quand la couleur existe déjà ; périmée (autre appareil passé entre-temps), 412. ",
+        "security": [
+          {
+            "jetonJoueur": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "joueurs"
+        ],
+        "summary": "Supprimer une couleur de mon répertoire",
+        "operationId": "delete_my_repertoire_api_me_repertoire__color__delete",
+        "parameters": [
+          {
+            "name": "color",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "white",
+                "black"
+              ],
+              "type": "string",
+              "title": "Color"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepertoireDeleted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, révoqué ou inconnu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Jeton valide, mais pas autorisé pour cette action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Partie ou ressource introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version périmée : la ressource a changé depuis la lecture (If-Match)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Version requise : renvoyer l'ETag de la lecture en If-Match",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registre, données ou moteur indisponibles côté serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "404 si la couleur est vide. `If-Match` : la version lue (l'`ETag` de la lecture). Sans elle, 428 quand la couleur existe déjà ; périmée (autre appareil passé entre-temps), 412. ",
+        "security": [
+          {
+            "jetonJoueur": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3944,6 +4325,22 @@
         ],
         "title": "Proof",
         "description": "The administrator's own recovery token, asked again for each action."
+      },
+      "RepertoirePayload": {
+        "properties": {
+          "pgn": {
+            "type": "string",
+            "maxLength": 262144,
+            "title": "Pgn"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pgn"
+        ],
+        "title": "RepertoirePayload",
+        "description": "Body of ``PUT /api/me/repertoire/{color}`` ; any other field is refused (422)."
       },
       "SessionPayload": {
         "properties": {
@@ -5117,6 +5514,144 @@
           "status",
           "game_id",
           "state"
+        ]
+      },
+      "RepertoireSummary": {
+        "type": "object",
+        "properties": {
+          "color": {
+            "type": "string",
+            "enum": [
+              "white",
+              "black"
+            ]
+          },
+          "lines": {
+            "type": "integer",
+            "description": "feuilles de l'arbre : lignes à réviser"
+          },
+          "positions": {
+            "type": "integer",
+            "description": "coups rangés, variantes comprises"
+          },
+          "version": {
+            "type": "string",
+            "description": "à renvoyer en If-Match"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "color",
+          "lines",
+          "positions",
+          "version",
+          "updated"
+        ]
+      },
+      "Repertoire": {
+        "type": "object",
+        "properties": {
+          "player": {
+            "type": "string"
+          },
+          "colors": {
+            "type": "object",
+            "properties": {
+              "white": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RepertoireSummary"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "black": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RepertoireSummary"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "white",
+              "black"
+            ]
+          }
+        },
+        "required": [
+          "player",
+          "colors"
+        ]
+      },
+      "RepertoireWritten": {
+        "type": "object",
+        "properties": {
+          "player": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "white",
+              "black"
+            ]
+          },
+          "lines": {
+            "type": "integer",
+            "description": "feuilles de l'arbre : lignes à réviser"
+          },
+          "positions": {
+            "type": "integer",
+            "description": "coups rangés, variantes comprises"
+          },
+          "version": {
+            "type": "string",
+            "description": "à renvoyer en If-Match"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "player",
+          "color",
+          "lines",
+          "positions",
+          "version",
+          "updated"
+        ]
+      },
+      "RepertoireDeleted": {
+        "type": "object",
+        "properties": {
+          "player": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "white",
+              "black"
+            ]
+          },
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "player",
+          "color",
+          "deleted"
         ]
       }
     },

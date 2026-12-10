@@ -11,6 +11,7 @@ See each submodule for details :
 * :mod:`palamede_chessboard.viewer.routers.lessons` — lessons (#323).
 * :mod:`palamede_chessboard.viewer.routers.devices` — pairing a board (#351 §4, #227).
 * :mod:`palamede_chessboard.viewer.routers.admin` — administration of the accounts (#362).
+* :mod:`palamede_chessboard.viewer.routers.repertoire` — the player's opening repertoire (#373).
 """
 
 from palamede_chessboard.viewer.routers.admin import build_admin_router
@@ -22,6 +23,7 @@ from palamede_chessboard.viewer.routers.lessons import build_lessons_router
 from palamede_chessboard.viewer.routers.players import build_players_router
 from palamede_chessboard.viewer.routers.positions import build_positions_router
 from palamede_chessboard.viewer.routers.realtime import build_realtime_router
+from palamede_chessboard.viewer.routers.repertoire import build_repertoire_router
 
 __all__ = [
     "build_admin_router",
@@ -33,4 +35,5 @@ __all__ = [
     "build_players_router",
     "build_positions_router",
     "build_realtime_router",
+    "build_repertoire_router",
 ]
