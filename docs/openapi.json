@@ -3713,7 +3713,7 @@
     "/api/me/repertoire": {
       "get": {
         "tags": [
-          "répertoire"
+          "joueurs"
         ],
         "summary": "Mon répertoire",
         "operationId": "my_repertoire_api_me_repertoire_get",
@@ -3760,7 +3760,7 @@
     "/api/me/repertoire/{color}": {
       "get": {
         "tags": [
-          "répertoire"
+          "joueurs"
         ],
         "summary": "Exporter une couleur de mon répertoire",
         "operationId": "my_repertoire_pgn_api_me_repertoire__color__get",
@@ -3840,7 +3840,7 @@
       },
       "put": {
         "tags": [
-          "répertoire"
+          "joueurs"
         ],
         "summary": "Importer ou remplacer une couleur",
         "operationId": "put_my_repertoire_api_me_repertoire__color__put",
@@ -3966,7 +3966,7 @@
       },
       "delete": {
         "tags": [
-          "répertoire"
+          "joueurs"
         ],
         "summary": "Supprimer une couleur de mon répertoire",
         "operationId": "delete_my_repertoire_api_me_repertoire__color__delete",
@@ -5685,9 +5685,6 @@
     },
     {
       "name": "joueurs"
-    },
-    {
-      "name": "répertoire"
     },
     {
       "name": "analyse"

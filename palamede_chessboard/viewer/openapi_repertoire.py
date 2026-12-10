@@ -6,7 +6,7 @@ from palamede_chessboard.viewer.openapi_schemas import _obj, ref
 
 _ALL = "/api/me/repertoire"
 _ONE = "/api/me/repertoire/{color}"
-_TAG = "répertoire"
+_TAG = "joueurs"
 _VERSION = (
     "`If-Match` : la version lue (l'`ETag` de la lecture). Sans elle, 428 quand la couleur "
     "existe déjà ; périmée (autre appareil passé entre-temps), 412. "
