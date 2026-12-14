@@ -162,3 +162,54 @@ def test_replaying_an_unknown_import_is_a_404(
     r = client.get(f"{ALL}/{game_id}/positions", headers=_auth(tokens["stephane"]))
     assert r.status_code == 404
     assert r.json()["detail"] == "Partie importée introuvable"
+
+
+DRILL = ONE + "/drill"
+STEP = {"side": "white", "start": 0, "end": 7, "ply": 0}
+
+
+def test_training_needs_an_account_token(client: TestClient, tokens: dict) -> None:
+    assert client.post(DRILL, json=STEP).status_code == 401
+    assert client.post(DRILL, json=STEP, headers=_auth(tokens["recovery"])).status_code == 401
+
+
+def test_training_on_a_passage(client: TestClient, tokens: dict) -> None:
+    # #376 step 3 : the server judges the move and plays the opponent's.
+    _import(client, tokens["stephane"], pgn=LICHESS_PGN)
+    me = _auth(tokens["stephane"])
+    wrong = client.post(DRILL, json={**STEP, "uci": "d2d4"}, headers=me)
+    assert wrong.status_code == 200, wrong.text
+    assert wrong.headers["cache-control"] == "no-store"
+    assert wrong.json()["correct"] is False and wrong.json()["expected"]["san"] == "e4"
+    right = client.post(DRILL, json={**STEP, "uci": "e2e4"}, headers=me).json()
+    assert right["correct"] is True and right["reply"]["san"] == "e5" and right["ply"] == 2
+
+
+def test_training_on_someone_else_s_import_is_a_404(client: TestClient, tokens: dict) -> None:
+    _import(client, tokens["stephane"], pgn=LICHESS_PGN)
+    r = client.post(DRILL, json=STEP, headers=_auth(tokens["leader"]))
+    assert r.status_code == 404
+    assert r.json()["detail"] == "Partie importée introuvable"
+
+
+@pytest.mark.parametrize(
+    ("body", "detail"),
+    [
+        ({**STEP, "side": "red"}, "Camp inconnu : white ou black"),
+        ({**STEP, "end": 99}, "Passage invalide : début avant la fin, entre 0 et 7 demi-coups"),
+        ({**STEP, "ply": 1, "uci": "e7e5"}, "Ce n'est pas à vous de jouer à ce coup du passage"),
+    ],
+    ids=["camp", "passage", "pas-son-tour"],
+)
+def test_training_refusals_are_said_in_french(
+    client: TestClient, tokens: dict, body: dict, detail: str
+) -> None:
+    _import(client, tokens["stephane"], pgn=LICHESS_PGN)
+    r = client.post(DRILL, json=body, headers=_auth(tokens["stephane"]))
+    assert r.status_code == 422 and r.json()["detail"] == detail
+
+
+def test_training_takes_no_other_field(client: TestClient, tokens: dict) -> None:
+    _import(client, tokens["stephane"], pgn=LICHESS_PGN)
+    r = client.post(DRILL, json={**STEP, "player": "leader"}, headers=_auth(tokens["stephane"]))
+    assert r.status_code == 422

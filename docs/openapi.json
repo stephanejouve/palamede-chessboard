@@ -4464,6 +4464,94 @@
           }
         ]
       }
+    },
+    "/api/me/imports/{game_id}/drill": {
+      "post": {
+        "tags": [
+          "parties"
+        ],
+        "summary": "S'entraîner sur un passage",
+        "operationId": "drill_step_api_me_imports__game_id__drill_post",
+        "parameters": [
+          {
+            "name": "game_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Game Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrillPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrillStep"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, révoqué ou inconnu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Partie ou ressource introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registre, données ou moteur indisponibles côté serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Un pas de l'entraînement sur un passage `[start, end)` de la partie, en demi-coups, côté `side` (#376, étape 3). Sans `uci`, le passage commence (`ply` = `start`) ; avec `uci`, le coup du joueur à `ply` est jugé contre celui de la partie (cases de départ et d'arrivée seules). Faux : `correct` false, `expected` dit le coup de la partie, `ply` ne bouge pas. Juste : `reply` porte la réponse de l'adversaire tant que le passage continue ; `ply` est la position suivante à jouer, `done` à la fin. Sans état : rien n'est enregistré. 422 pour un passage ou un pas impossible. Une partie importée n'est visible que de son propriétaire : pour tout autre joueur, 404 comme une partie inexistante. ",
+        "security": [
+          {
+            "jetonJoueur": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -4567,6 +4655,47 @@
           "text"
         ],
         "title": "CommentaryPayload"
+      },
+      "DrillPayload": {
+        "properties": {
+          "side": {
+            "type": "string",
+            "title": "Side"
+          },
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "title": "End"
+          },
+          "ply": {
+            "type": "integer",
+            "title": "Ply"
+          },
+          "uci": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uci"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "side",
+          "start",
+          "end",
+          "ply"
+        ],
+        "title": "DrillPayload",
+        "description": "Body of ``POST /api/me/imports/{game_id}/drill`` : the passage and the step."
       },
       "HTTPValidationError": {
         "properties": {
@@ -6182,6 +6311,74 @@
           "plies",
           "imported",
           "stripped_headers"
+        ]
+      },
+      "DrillMove": {
+        "type": "object",
+        "properties": {
+          "ply": {
+            "type": "integer",
+            "description": "position avant ce coup"
+          },
+          "san": {
+            "type": "string"
+          },
+          "uci": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ply",
+          "san",
+          "uci"
+        ]
+      },
+      "DrillStep": {
+        "type": "object",
+        "properties": {
+          "correct": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "null au début du passage, sinon le verdict du coup joué"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DrillMove"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "le coup de la partie à ce demi-coup (joué ou attendu)"
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DrillMove"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "la réponse de l'adversaire, jouée par le serveur"
+          },
+          "ply": {
+            "type": "integer",
+            "description": "la position où le joueur répond"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "correct",
+          "expected",
+          "reply",
+          "ply",
+          "done"
         ]
       },
       "ImportedGameDeleted": {

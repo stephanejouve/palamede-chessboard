@@ -74,7 +74,7 @@ def test_the_last_move_is_the_games_own() -> None:
         "const last = POS[idx].from && POS[idx].to ? [POS[idx].from, POS[idx].to] : undefined;"
         in draw
     )
-    assert "window.__cgSetFen(fen, atLive ? turn : null, atLive, last);" in draw
+    assert "window.__cgSetFen(fen, playable ? turn : null, playable, last);" in draw
     board = _js("_board.js.jinja")
     # A new game (resetAndPoll → __cgSetFen(null…)) starts without any highlight.
     assert "cg.set({ fen: 'start', lastMove: undefined, movable:" in board

@@ -7,6 +7,7 @@ from palamede_chessboard.viewer.openapi_schemas import _obj, ref
 _ALL = "/api/me/imports"
 _ONE = "/api/me/imports/{game_id}"
 _POSITIONS = "/api/me/imports/{game_id}/positions"
+_DRILL = "/api/me/imports/{game_id}/drill"
 _TAG = "parties"
 _PRIVATE = (
     "Une partie importée n'est visible que de son propriétaire : pour tout autre joueur, 404 "
@@ -18,6 +19,7 @@ TOKEN_ROUTES = {
     ("get", _ALL),
     ("get", _ONE),
     ("get", _POSITIONS),
+    ("post", _DRILL),
     ("delete", _ONE),
 }
 
@@ -49,6 +51,17 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "viewer (#376, étape 2). " + _PRIVATE,
         _TAG,
     ),
+    ("post", _DRILL): (
+        "S'entraîner sur un passage",
+        "Un pas de l'entraînement sur un passage `[start, end)` de la partie, en demi-coups, "
+        "côté `side` (#376, étape 3). Sans `uci`, le passage commence (`ply` = `start`) ; "
+        "avec `uci`, le coup du joueur à `ply` est jugé contre celui de la partie (cases de "
+        "départ et d'arrivée seules). Faux : `correct` false, `expected` dit le coup de la "
+        "partie, `ply` ne bouge pas. Juste : `reply` porte la réponse de l'adversaire tant que "
+        "le passage continue ; `ply` est la position suivante à jouer, `done` à la fin. Sans "
+        "état : rien n'est enregistré. 422 pour un passage ou un pas impossible. " + _PRIVATE,
+        _TAG,
+    ),
     ("delete", _ONE): (
         "Supprimer une partie importée",
         _PRIVATE,
@@ -60,6 +73,7 @@ OK_SCHEMAS = {
     ("post", _ALL): "ImportedGameWritten",
     ("get", _ALL): "ImportedGames",
     ("get", _POSITIONS): "PositionsResponse",
+    ("post", _DRILL): "DrillStep",
     ("delete", _ONE): "ImportedGameDeleted",
 }
 
@@ -69,6 +83,7 @@ EXTRA_ERRORS = {
     ("post", _ALL): ["409", "413", "422", "502"],
     ("get", _ONE): ["404", "422"],
     ("get", _POSITIONS): ["404", "422"],
+    ("post", _DRILL): ["404", "422"],
     ("delete", _ONE): ["404", "422"],
 }
 
@@ -103,6 +118,33 @@ SCHEMAS: dict[str, dict] = {
             },
         },
         ["player", *_SUMMARY_KEYS, "stripped_headers"],
+    ),
+    "DrillMove": _obj(
+        {
+            "ply": {"type": "integer", "description": "position avant ce coup"},
+            "san": {"type": "string"},
+            "uci": {"type": "string"},
+        },
+        ["ply", "san", "uci"],
+    ),
+    "DrillStep": _obj(
+        {
+            "correct": {
+                "type": ["boolean", "null"],
+                "description": "null au début du passage, sinon le verdict du coup joué",
+            },
+            "expected": {
+                "anyOf": [ref("DrillMove"), {"type": "null"}],
+                "description": "le coup de la partie à ce demi-coup (joué ou attendu)",
+            },
+            "reply": {
+                "anyOf": [ref("DrillMove"), {"type": "null"}],
+                "description": "la réponse de l'adversaire, jouée par le serveur",
+            },
+            "ply": {"type": "integer", "description": "la position où le joueur répond"},
+            "done": {"type": "boolean"},
+        },
+        ["correct", "expected", "reply", "ply", "done"],
     ),
     "ImportedGameDeleted": _obj(
         {

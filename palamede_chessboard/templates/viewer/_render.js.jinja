@@ -13,7 +13,9 @@ function draw() {
     const turn = fen.split(' ')[1] === 'w' ? 'white' : 'black';
     // The move that led here, this game's own (#337).
     const last = POS[idx].from && POS[idx].to ? [POS[idx].from, POS[idx].to] : undefined;
-    window.__cgSetFen(fen, atLive ? turn : null, atLive, last);
+    // A training (#376) : the player's side only, on the position to answer.
+    const playable = DRILL ? drillPlayable() && DRILL.side : atLive;
+    window.__cgSetFen(fen, playable ? turn : null, playable, last);
   }
 }
 
@@ -27,7 +29,9 @@ function fenMoveNo(fen) { return (fen && parseInt(fen.split(' ')[5], 10)) || 1; 
 function list() {
   const m = document.getElementById('moves');
   m.innerHTML = '';
-  for (let k = 1; k < POS.length; k++) {
+  // A training shows nothing past the position to answer (#376).
+  const lastShown = DRILL ? idx : POS.length - 1;
+  for (let k = 1; k <= lastShown; k++) {
     // "N." before a White move ; "N..." when the game opens with Black.
     const no = fenMoveNo(POS[k-1].fen);
     const label = POS[k].color === 'w' ? no + '.' : (k === 1 ? no + '...' : null);
@@ -40,7 +44,7 @@ function list() {
     const b = document.createElement('button');
     b.className = 'mv' + (k === idx ? ' act' : '');
     b.textContent = POS[k].san;
-    b.onclick = () => { idx = k; userPinned = (k !== POS.length-1); draw(); list(); upd(); pollEngine(); };
+    b.onclick = () => { if (DRILL) return; idx = k; userPinned = (k !== POS.length-1); draw(); list(); upd(); pollEngine(); };
     m.appendChild(b);
   }
   const act = m.querySelector('.mv.act');
@@ -161,7 +165,7 @@ function escapeHtml(s) {
 }
 
 function g(a) {
-  if (POS.length === 0) return;
+  if (POS.length === 0 || DRILL) return;  // a training holds the board (#376)
   if (a === 's') { idx = 0; userPinned = true; }
   else if (a === 'p') { idx = Math.max(0, idx-1); userPinned = (idx !== POS.length-1); }
   else if (a === 'n') { idx = Math.min(POS.length-1, idx+1); userPinned = (idx !== POS.length-1); }

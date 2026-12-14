@@ -1,0 +1,140 @@
+// S'entraîner sur un passage d'une partie importée (#376, step 3). The player
+// sets the passage while browsing (« Début ici », « Fin ici »), picks a side,
+// then plays : the server judges each move against the game's and plays the
+// other side's moves. A wrong move is refused and the expected one told ; the
+// player plays it and goes on, the passage counted as missed (owner, 14/12).
+// Meanwhile the board holds the position to answer : no browsing, and the
+// moves list stops there. The rule lives on the server (drill.py).
+const drillBand = document.getElementById('drill-band');
+const DRILL_PAUSE_MS = 450;  // the player's move seen before the reply
+let DRILL_START = 0;
+let DRILL_END = 0;
+let DRILL_SIDE = 'white';
+let DRILL_NOTE = '';
+
+const SIDE_NAMES = { white: 'Blancs', black: 'Noirs' };
+
+function drillPlayable() {
+  return !!DRILL && !DRILL.done && !DRILL.busy && idx === DRILL.ply;
+}
+
+function drillPly(p) { return p ? plyLabel(p) : 'départ'; }
+
+function drillIdleHtml() {
+  return '<span class="drill-title">S\'entraîner sur cette partie</span>'
+    + '<span>Passage : ' + escapeHtml(drillPly(DRILL_START)) + ' → ' + escapeHtml(drillPly(DRILL_END)) + '</span>'
+    + '<button type="button" data-drill="start-here">Début ici</button>'
+    + '<button type="button" data-drill="end-here">Fin ici</button>'
+    + '<select id="drill-side"><option value="white">Blancs</option><option value="black">Noirs</option></select>'
+    + '<button type="button" data-drill="go">S\'entraîner</button>'
+    + (DRILL_NOTE ? '<span class="drill-note err">' + escapeHtml(DRILL_NOTE) + '</span>' : '');
+}
+
+function drillVerdict(d) {
+  if (!d.done) return '';
+  return d.mistakes
+    ? '<span class="drill-note err">Passage terminé avec ' + d.mistakes + ' erreur' + (d.mistakes > 1 ? 's' : '') + ' : à revoir.</span>'
+    : '<span class="drill-ok">Passage réussi sans faute.</span>';
+}
+
+function drillRunHtml(d) {
+  const ask = d.done ? '' : '<span class="drill-note">À vous : le coup des ' + SIDE_NAMES[d.side] + '.</span>';
+  return '<span class="drill-title">Entraînement · ' + SIDE_NAMES[d.side] + ' · ' + escapeHtml(drillPly(d.start))
+    + ' → ' + escapeHtml(drillPly(d.end)) + ' · erreurs : ' + d.mistakes + '</span>'
+    + (d.note ? '<span class="drill-note err">' + escapeHtml(d.note) + '</span>' : ask)
+    + drillVerdict(d)
+    + '<button type="button" data-drill="go">Recommencer</button>'
+    + '<button type="button" data-drill="stop">Arrêter</button>';
+}
+
+function renderDrill() {
+  drillBand.hidden = !IMPORT_ID || POS.length < 2;
+  if (drillBand.hidden) return;
+  drillBand.innerHTML = DRILL ? drillRunHtml(DRILL) : drillIdleHtml();
+  const side = document.getElementById('drill-side');
+  if (side) side.value = DRILL_SIDE;
+}
+
+// Another game shown, or none : no training, the whole game as the passage.
+function resetDrill() {
+  DRILL = null;
+  DRILL_NOTE = '';
+  DRILL_START = 0;
+  DRILL_END = Math.max(POS.length - 1, 0);
+  renderDrill();
+}
+
+function drillShow(p) {
+  idx = p;
+  draw(); list(); upd(); renderDrill();
+}
+
+function drillPost(d, uci) {
+  return importsFetch('POST', importPath(IMPORT_ID) + '/drill',
+    { side: d.side, start: d.start, end: d.end, ply: d.ply, uci });
+}
+
+// One step : the passage's start (uci null) or the player's move.
+async function drillStep(uci) {
+  const d = DRILL;
+  d.busy = true;
+  const got = await drillPost(d, uci);
+  if (DRILL !== d) return;  // stopped or restarted meanwhile
+  d.busy = false;
+  if (!got.ok) { DRILL = null; DRILL_NOTE = 'Entraînement refusé : ' + got.detail + '.'; drillShow(d.ply); return; }
+  const r = got.data;
+  if (r.correct === false) {
+    d.mistakes += 1;
+    d.note = 'Pas ce coup : la partie a joué ' + r.expected.san + '. Jouez-le pour continuer.';
+    drillShow(d.ply);
+    return;
+  }
+  d.note = '';
+  if (r.reply) {
+    d.busy = true;
+    drillShow(r.reply.ply);
+    await new Promise(done => setTimeout(done, DRILL_PAUSE_MS));
+    if (DRILL !== d) return;
+    d.busy = false;
+  }
+  d.ply = r.ply; d.done = r.done;
+  drillShow(d.ply);
+}
+
+function startDrill() {
+  if (DRILL_END <= DRILL_START) { DRILL_NOTE = 'Choisissez une fin après le début.'; renderDrill(); return; }
+  DRILL_NOTE = '';
+  DRILL = { side: DRILL_SIDE, start: DRILL_START, end: DRILL_END, ply: DRILL_START, mistakes: 0, note: '', done: false, busy: false };
+  ORIENT = DRILL.side; applyOrientation(); updateUrl();
+  drillShow(DRILL.start);
+  drillStep(null);
+}
+
+function stopDrill() {
+  const end = DRILL ? DRILL.end : idx;
+  DRILL = null;
+  drillShow(end);
+}
+
+// Called by the board module on a drop : true when a training took it.
+window.drillDrop = function(uci) {
+  if (!DRILL) return false;
+  if (drillPlayable()) drillStep(uci);
+  else draw();  // not the moment : the piece goes back
+  return true;
+};
+
+drillBand.addEventListener('click', ev => {
+  const button = ev.target.closest('[data-drill]');
+  if (!button) return;
+  const act = button.dataset.drill;
+  if (act === 'go') { startDrill(); return; }
+  if (act === 'stop') { stopDrill(); return; }
+  if (act === 'start-here') DRILL_START = idx;
+  else DRILL_END = idx;
+  DRILL_NOTE = '';
+  renderDrill();
+});
+drillBand.addEventListener('change', ev => {
+  if (ev.target.id === 'drill-side') DRILL_SIDE = ev.target.value;
+});

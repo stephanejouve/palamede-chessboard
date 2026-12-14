@@ -31,7 +31,10 @@ def test_set_never_toggles_view_only() -> None:
 
 def test_moves_are_gated_by_movable_color() -> None:
     """Both colours at the live position : the server judges and says why (#332)."""
-    assert "color: interactive && !designating() ? 'both' : undefined" in _board_js()
+    assert (
+        "color: interactive && !designating() ? (interactive === true ? 'both' : interactive) : undefined"
+        in _board_js()
+    )
 
 
 def test_a_click_designates_while_the_band_asks_for_squares() -> None:

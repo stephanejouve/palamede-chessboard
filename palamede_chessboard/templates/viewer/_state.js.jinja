@@ -7,6 +7,8 @@ const roleSelect = document.getElementById('role');
 // /api/me/imports only. While one is shown, gameId() is empty : the polls,
 // the stream, the seat, the clock and the engine stay quiet by themselves.
 let IMPORT_ID = (params.get('import') || '').trim();
+// A training on a passage of that game (#376, step 3), see _drill.js.
+let DRILL = null;
 let CURRENT_GAME = IMPORT_ID ? '' : (params.get('game') || '').trim();
 gameIdInput.value = CURRENT_GAME;
 roleSelect.value = params.get('viewer') || 'spectator';
