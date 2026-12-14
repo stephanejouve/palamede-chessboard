@@ -171,7 +171,7 @@ def _viewer_js(name: str) -> str:
 def test_the_viewer_says_on_time_next_to_the_result() -> None:
     poll = _viewer_js("_poll.js.jinja")
     assert "const END_REASONS = { 'time forfeit': 'au temps' };" in poll
-    assert "h.Result + endReason(h.Termination) + '</span>'" in poll
+    assert "escapeHtml(h.Result + endReason(h.Termination)) + '</span>'" in poll
 
 
 def test_the_viewer_redraws_a_game_ended_without_a_move() -> None:

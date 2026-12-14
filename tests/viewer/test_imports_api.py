@@ -13,6 +13,7 @@ from tests.test_imports import LICHESS_PGN, RAW_PGN, SECRET
 
 ALL = "/api/me/imports"
 ONE = "/api/me/imports/import.lichess.AbCd1234"
+POSITIONS = ONE + "/positions"
 
 
 @pytest.fixture
@@ -37,7 +38,8 @@ def _import(client: TestClient, token: str, **body: str):
 
 
 @pytest.mark.parametrize(
-    ("method", "path"), [("post", ALL), ("get", ALL), ("get", ONE), ("delete", ONE)]
+    ("method", "path"),
+    [("post", ALL), ("get", ALL), ("get", ONE), ("get", POSITIONS), ("delete", ONE)],
 )
 def test_every_route_needs_an_account_token(
     client: TestClient, tokens: dict, method: str, path: str
@@ -68,6 +70,7 @@ def test_an_import_is_private(client: TestClient, tokens: dict) -> None:
     assert _import(client, tokens["stephane"], pgn=LICHESS_PGN).status_code == 201
     other = _auth(tokens["leader"])
     assert client.get(ONE, headers=other).status_code == 404
+    assert client.get(POSITIONS, headers=other).status_code == 404
     assert client.delete(ONE, headers=other).status_code == 404
     assert client.get(ALL, headers=other).json() == {"player": "leader", "games": []}
     # never in the general listing, nor where a game of the server is read
@@ -128,3 +131,34 @@ def test_lichess_down_is_a_502(
     r = _import(client, tokens["stephane"], url="https://lichess.org/AbCd1234")
     assert r.status_code == 502
     assert r.json()["detail"] == "Lichess ne répond pas : réessayez plus tard"
+
+
+def test_an_import_replays_in_the_viewer(client: TestClient, tokens: dict) -> None:
+    # #376 step 2 : the shape of /api/positions, for the board of the viewer.
+    _import(client, tokens["stephane"], pgn=LICHESS_PGN)
+    r = client.get(POSITIONS, headers=_auth(tokens["stephane"]))
+    assert r.status_code == 200, r.text
+    assert r.headers["cache-control"] == "no-store"
+    body = r.json()
+    assert body["result"] == "1-0"
+    assert body["positions"][0] == {
+        "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        "san": None,
+        "from": None,
+        "to": None,
+        "color": None,
+    }
+    assert [p["san"] for p in body["positions"][1:]][-1] == "Qxf7#"
+    assert body["positions"][-1]["from"] == "h5" and body["positions"][-1]["to"] == "f7"
+    assert body["headers"]["White"] and "LichessToken" not in body["headers"]
+    assert SECRET not in r.text
+
+
+@pytest.mark.parametrize("game_id", ["import.nope", ".import.lichess.AbCd1234"])
+def test_replaying_an_unknown_import_is_a_404(
+    client: TestClient, tokens: dict, game_id: str
+) -> None:
+    _import(client, tokens["stephane"], pgn=LICHESS_PGN)
+    r = client.get(f"{ALL}/{game_id}/positions", headers=_auth(tokens["stephane"]))
+    assert r.status_code == 404
+    assert r.json()["detail"] == "Partie importée introuvable"

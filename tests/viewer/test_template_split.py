@@ -19,6 +19,7 @@ MARKERS = {
     "_clock_control.js": "function renderClockControl()",
     "_live.js": "function startEventStream()",
     "_coach.js": "async function loadCoach(again)",
+    "_imports.js": "async function loadImports()",
     "_board.js": "import { Chessground }",
 }
 
