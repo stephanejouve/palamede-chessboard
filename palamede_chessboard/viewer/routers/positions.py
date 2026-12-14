@@ -104,7 +104,7 @@ def build_positions_router() -> APIRouter:
         if etag_matches(request.headers.get("if-none-match"), etag):
             return Response(status_code=304, headers={"ETag": etag})
 
-        positions_payload = _walk_positions(state)
+        positions_payload = walk_positions(state)
         return JSONResponse(
             content={
                 "headers": state.metadata.to_pgn_headers(),
@@ -128,7 +128,7 @@ def _compute_positions_etag(game_id: str, state: GameState) -> str:
     return '"' + hashlib.sha256(etag_raw.encode()).hexdigest()[:16] + '"'
 
 
-def _walk_positions(state: GameState) -> list[dict[str, Any]]:
+def walk_positions(state: GameState) -> list[dict[str, Any]]:
     """Replay ``state.san_history`` and emit one dict per ply.
 
     Factored out of ``positions`` so the handler stays well under the

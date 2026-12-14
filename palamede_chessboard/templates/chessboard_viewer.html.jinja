@@ -83,6 +83,14 @@
       <div class="commentary" id="commentary"><h3>Commentaires</h3><div class="empty">Aucun commentaire pour ce coup.</div></div>
       <div class="captures" id="captures"><h3>Matériel capturé</h3><div class="empty">Position initiale — rien capturé.</div></div>
       <details class="coach" id="coach"><summary>Mes exercices</summary><div id="coach-body"></div></details>
+      <details class="imports" id="imports" hidden><summary>Parties importées</summary>
+        <form class="imports-form" id="imports-form">
+          <textarea id="imports-input" rows="3" placeholder="Lien Lichess (https://lichess.org/…) ou PGN d'une partie terminée"></textarea>
+          <button type="submit">Importer</button>
+        </form>
+        <div class="imports-note" id="imports-note" role="status"></div>
+        <div id="imports-body"></div>
+      </details>
       <div class="elo-board" id="elo-board"><h3><span>Classement Elo</span><span class="source" id="elo-source"></span></h3><div class="empty">Chargement…</div></div>
     </div>
   </div>

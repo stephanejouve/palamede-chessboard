@@ -1,6 +1,7 @@
 function updateUrl() {
   const p = new URLSearchParams();
   if (gameId()) p.set('game', gameId());
+  if (IMPORT_ID) p.set('import', IMPORT_ID);
   if (viewerRole() !== 'spectator') p.set('viewer', viewerRole());
   if (ORIENT) p.set('orient', ORIENT);
   history.replaceState(null, '', '?' + p.toString());
@@ -57,12 +58,13 @@ function endReason(termination) {
 
 // The players, the result and its reason, the opening, the date ; out of
 // pollPositions, already past its branch budget (#319).
+// Escaped : an imported game's headers are whatever its PGN said (#376).
 function renderHeaders(h) {
   document.getElementById('hdr-meta').innerHTML =
-    '<strong>' + (h.White || '?') + '</strong> vs <strong>' + (h.Black || '?') + '</strong>'
-    + (h.Result && h.Result !== '*' ? ' · <span style="color:var(--accent);font-weight:600;">' + h.Result + endReason(h.Termination) + '</span>' : '')
-    + (h.ECO ? ' · ' + h.ECO : '')
-    + (h.Date ? ' · ' + h.Date : '');
+    '<strong>' + escapeHtml(h.White || '?') + '</strong> vs <strong>' + escapeHtml(h.Black || '?') + '</strong>'
+    + (h.Result && h.Result !== '*' ? ' · <span style="color:var(--accent);font-weight:600;">' + escapeHtml(h.Result + endReason(h.Termination)) + '</span>' : '')
+    + (h.ECO ? ' · ' + escapeHtml(h.ECO) : '')
+    + (h.Date ? ' · ' + escapeHtml(h.Date) : '');
   document.title = (h.White || '?') + ' vs ' + (h.Black || '?');
 }
 

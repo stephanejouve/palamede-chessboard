@@ -86,7 +86,7 @@ def test_the_last_move_is_the_games_own() -> None:
 
 def test_a_game_over_stays_playable_so_the_server_can_say_so() -> None:
     draw = _function_body(_js("_render.js.jinja"), "draw")
-    assert "const atLive = idx === POS.length - 1;" in draw
+    assert "const atLive = idx === POS.length - 1 && !IMPORT_ID;" in draw
     assert "lastResult" not in draw
 
 

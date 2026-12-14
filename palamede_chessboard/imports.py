@@ -40,6 +40,7 @@ import chess
 import chess.pgn
 
 from palamede_chessboard import _atomic, repertoire
+from palamede_chessboard.chessboard_state import GameState
 from palamede_chessboard.errors import ChessboardError
 from palamede_chessboard.metadata import FORBIDDEN_IN_HEADER
 from palamede_chessboard.paths import GAME_ID_PATTERN
@@ -306,6 +307,15 @@ def read(games_dir: Path, player_id: str, game_id: str) -> str:
     try:
         return path_of(games_dir, player_id, game_id).read_text(encoding="utf-8")
     except FileNotFoundError as exc:
+        raise NotFound("Partie importée introuvable") from exc
+
+
+def load(games_dir: Path, player_id: str, game_id: str) -> GameState:
+    """The import as a game, to replay it ; :class:`NotFound` if this player has none."""
+    path = path_of(games_dir, player_id, game_id)
+    try:
+        return GameState.load(game_id, games_dir=path.parent)
+    except ChessboardError as exc:  # absent or unreadable : the same answer
         raise NotFound("Partie importée introuvable") from exc
 
 

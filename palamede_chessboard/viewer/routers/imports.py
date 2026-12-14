@@ -7,12 +7,14 @@
   502 when Lichess does not answer.
 * ``GET /api/me/imports`` — the player's imports, the most recent first.
 * ``GET /api/me/imports/{game_id}`` — the stored PGN.
+* ``GET /api/me/imports/{game_id}/positions`` — the positions to replay it
+  in the viewer, the shape of ``/api/positions`` (#376, step 2).
 * ``DELETE /api/me/imports/{game_id}``.
 
 The owner is the token's player, never a name from the request. An
 imported game is private : another player's id answers 404, as an id that
-does not exist, and it never shows in ``/api/games``. The MCP tool and the
-viewer section come next (#376, steps 2 and 3).
+does not exist, and it never shows in ``/api/games``. The MCP tool comes
+next (#376, step 3, after the strict mode #268).
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from pydantic import BaseModel, ConfigDict
 from palamede_chessboard import imports
 from palamede_chessboard.viewer.models import _games_dir
 from palamede_chessboard.viewer.routers.players import player_of_token
+from palamede_chessboard.viewer.routers.positions import walk_positions
 
 log = logging.getLogger(__name__)
 
@@ -91,6 +94,20 @@ def build_imports_router() -> APIRouter:
             "Content-Disposition": f'attachment; filename="{game_id}.pgn"',
         }
         return PlainTextResponse(text, media_type=PGN_MEDIA, headers=headers)
+
+    @router.get("/api/me/imports/{game_id}/positions")
+    def my_import_positions(game_id: str, request: Request, response: Response) -> dict:
+        who = player_of_token(request)["player"]
+        try:
+            state = imports.load(_games_dir(), who, game_id)
+        except imports.ImportRefused as exc:
+            raise _refused(exc) from exc
+        response.headers["Cache-Control"] = "no-store"
+        return {
+            "headers": state.metadata.to_pgn_headers(),
+            "positions": walk_positions(state),
+            "result": state.metadata.result,
+        }
 
     @router.delete("/api/me/imports/{game_id}")
     def delete_my_import(game_id: str, request: Request) -> dict:

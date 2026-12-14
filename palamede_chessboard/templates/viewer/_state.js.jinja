@@ -3,7 +3,11 @@ const gameIdInput = document.getElementById('gameid');
 const roleSelect = document.getElementById('role');
 // The displayed game is explicit state (#46) : typing a search in the
 // selector must not change which game the polls follow.
-let CURRENT_GAME = (params.get('game') || '').trim();
+// An imported game (#376, step 2) is private to its player and read from
+// /api/me/imports only. While one is shown, gameId() is empty : the polls,
+// the stream, the seat, the clock and the engine stay quiet by themselves.
+let IMPORT_ID = (params.get('import') || '').trim();
+let CURRENT_GAME = IMPORT_ID ? '' : (params.get('game') || '').trim();
 gameIdInput.value = CURRENT_GAME;
 roleSelect.value = params.get('viewer') || 'spectator';
 

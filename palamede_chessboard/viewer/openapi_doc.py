@@ -125,6 +125,10 @@ def build_spec() -> dict:
     for path, ops in spec["paths"].items():
         for method, op in ops.items():
             _annotate(method, path, op)
+            # Codes in numeric order : the order release-please writes back when
+            # it bumps info.version (a JS object puts integer keys first, sorted),
+            # so a release no longer reorders the whole document (0.32 to 0.34).
+            op["responses"] = dict(sorted(op["responses"].items()))
     spec["tags"] = [{"name": t} for t in TAGS]
     return spec
 

@@ -1,0 +1,155 @@
+// « Parties importées » (#376, step 2) : a game played elsewhere, pasted as
+// a Lichess link or as a PGN, private to the session's player. It is replayed
+// on the board read only, from /api/me/imports and never from the routes of
+// the server's games ; no engine for it yet. The session cookie says who asks
+// (#351) : the page holds no token. Read when the panel opens, never polled.
+const importsBox = document.getElementById('imports');
+const importsForm = document.getElementById('imports-form');
+const importsInput = document.getElementById('imports-input');
+const importsNote = document.getElementById('imports-note');
+const importsBody = document.getElementById('imports-body');
+const IMPORT_ENGINE = '<h3>Analyse Stockfish</h3><div class="locked">Analyse non disponible pour une partie importée.</div>';
+const LICHESS_BARE = /^(www\.)?lichess\.org\//i;
+let IMPORTS = [];
+
+// A link (or a bare Lichess id) goes as ``url``, anything else as a PGN :
+// the server judges both and says why it refuses.
+function importBody(text) {
+  if (LICHESS_BARE.test(text)) return { url: 'https://' + text };
+  if (/^https?:\/\//i.test(text) || /^[A-Za-z0-9]{8}([A-Za-z0-9]{4})?$/.test(text)) return { url: text };
+  return { pgn: text };
+}
+
+async function importsFetch(method, path, body) {
+  const init = { method, cache: 'no-store' };
+  if (body) { init.headers = { 'Content-Type': 'application/json' }; init.body = JSON.stringify(body); }
+  try {
+    const r = await fetch(path, init);
+    const data = await r.json().catch(() => ({}));
+    return { ok: r.ok, data, detail: typeof data.detail === 'string' ? data.detail : 'refusé (HTTP ' + r.status + ')' };
+  } catch (_) {
+    return { ok: false, data: {}, detail: 'viewer injoignable' };
+  }
+}
+
+function importsSay(text, error) {
+  importsNote.textContent = text;
+  importsNote.classList.toggle('err', !!error);
+}
+
+function importPath(id) { return '/api/me/imports/' + encodeURIComponent(id); }
+
+function importItem(g) {
+  return '<li class="imports-item' + (g.game_id === IMPORT_ID ? ' current' : '') + '" data-id="' + escapeHtml(g.game_id) + '">'
+    + '<span class="imports-meta">' + escapeHtml((g.white || '?') + ' – ' + (g.black || '?'))
+    + ' · ' + escapeHtml(gselDate(g.date)) + ' · ' + escapeHtml(g.result) + '</span>'
+    + '<span class="imports-actions"><button type="button" data-act="open">Rejouer</button>'
+    + '<a href="' + importPath(g.game_id) + '" download>PGN</a>'
+    + '<button type="button" data-act="delete">Supprimer</button></span></li>';
+}
+
+function renderImports() {
+  importsBox.hidden = !signedIn();
+  if (importsBox.hidden) return;
+  importsBody.innerHTML = IMPORTS.length
+    ? '<ul class="imports-list">' + IMPORTS.map(importItem).join('') + '</ul>'
+    : '<div class="empty">Aucune partie importée.</div>';
+}
+
+async function loadImports() {
+  if (!signedIn()) { IMPORTS = []; renderImports(); return; }
+  const got = await importsFetch('GET', '/api/me/imports');
+  IMPORTS = got.ok ? (got.data.games || []) : [];
+  if (!got.ok) importsSay('Liste illisible : ' + got.detail + '.', true);
+  renderImports();
+}
+
+// The board shows the import : the server's game is left, its stream closed,
+// its clock, band and buttons gone ; the last position first, as a game over.
+function showImport(id, data) {
+  IMPORT_ID = id;
+  CURRENT_GAME = '';
+  gameIdInput.value = '';
+  CLOCK = null; COMMENTS = [];
+  clocksBox.style.display = 'none';
+  startEventStream();  // closes the previous one, opens none (no gameId)
+  refreshExerciseBand('');
+  POS = data.positions || [];
+  lastResult = data.result || '*';
+  idx = Math.max(POS.length - 1, 0); userPinned = false;
+  renderHeaders(data.headers || {});
+  document.getElementById('hdr-meta').insertAdjacentHTML('beforeend', ' · <span class="imports-badge">importée</span>');
+  document.getElementById('engine').innerHTML = IMPORT_ENGINE;
+  document.getElementById('pulse').classList.add('off');
+  document.getElementById('liveStatus').textContent = 'Partie importée · privée, lecture seule';
+  updateUrl(); draw(); list(); upd(); renderImports();
+}
+
+async function openImport(id) {
+  const got = await importsFetch('GET', importPath(id) + '/positions');
+  if (got.ok) { showImport(id, got.data); return; }
+  importsSay('Partie importée illisible : ' + got.detail + '.', true);
+  if (id === IMPORT_ID) closeImport();
+}
+
+// Back to an empty board : the import deleted, or the session closed.
+function closeImport() {
+  IMPORT_ID = '';
+  POS = []; idx = 0; lastResult = '*';
+  if (window.__cgSetFen) window.__cgSetFen(null, null, false);
+  document.getElementById('moves').innerHTML = '';
+  document.getElementById('hdr-meta').textContent = '—';
+  document.getElementById('engine').innerHTML = '<h3>Analyse Stockfish</h3><div class="empty">—</div>';
+  document.getElementById('liveStatus').textContent = '—';
+  updateUrl(); upd(); renderImports();
+}
+
+async function deleteImport(id) {
+  if (!window.confirm('Supprimer cette partie importée ?')) return;
+  const got = await importsFetch('DELETE', importPath(id));
+  if (!got.ok) { importsSay('Suppression refusée : ' + got.detail + '.', true); return; }
+  importsSay('Partie supprimée.', false);
+  if (id === IMPORT_ID) closeImport();
+  loadImports();
+}
+
+// Only the names of the headers taken out come back, never their values.
+function importedNote(data) {
+  const stripped = data.stripped_headers || [];
+  return 'Partie importée' + (stripped.length
+    ? ' ; en-têtes retirés car ils pouvaient contenir un secret : ' + stripped.join(', ') : '') + '.';
+}
+
+importsForm.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const text = importsInput.value.trim();
+  if (!text) return;
+  importsSay('Import en cours…', false);
+  const got = await importsFetch('POST', '/api/me/imports', importBody(text));
+  if (!got.ok) { importsSay('Import refusé : ' + got.detail + '.', true); return; }
+  importsInput.value = '';
+  importsSay(importedNote(got.data), false);
+  await loadImports();
+  openImport(got.data.game_id);
+});
+
+importsBody.addEventListener('click', ev => {
+  const button = ev.target.closest('[data-act]');
+  const item = ev.target.closest('[data-id]');
+  if (!button || !item) return;
+  if (button.dataset.act === 'open') openImport(item.dataset.id);
+  else deleteImport(item.dataset.id);
+});
+
+importsBox.addEventListener('toggle', () => { if (importsBox.open) loadImports(); });
+
+// A session opened or closed. A link ``?import=`` opens once the player is
+// known ; a closed session takes the private game off the board.
+document.addEventListener('palamede-session', () => {
+  renderImports();
+  if (importsBox.open) loadImports();
+  if (!IMPORT_ID) return;
+  if (signedIn() && !POS.length) openImport(IMPORT_ID);
+  else if (!signedIn() && POS.length) closeImport();
+  else if (!signedIn()) document.getElementById('liveStatus').textContent = 'Partie importée : connectez-vous avec 🔑 pour la voir';
+});
