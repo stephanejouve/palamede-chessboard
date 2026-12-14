@@ -223,6 +223,12 @@
   .game-end-note { color: var(--warning); }
   .exercise-band { margin-top: 10px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 4px; font-size: 13px; }
   .exercise-band .band-title { font-weight: 600; }
+  .drill-band { margin-top: 10px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 4px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .drill-band[hidden] { display: none; }  /* display:flex above would beat the attribute */
+  .drill-band .drill-title { font-weight: 600; width: 100%; }
+  .drill-band .drill-note { width: 100%; }
+  .drill-band .drill-note.err { color: var(--warning); }
+  .drill-band .drill-ok { color: var(--accent); font-weight: 600; width: 100%; }
   .exercise-band .band-context { margin-top: 4px; }
   .exercise-band .band-rule { color: var(--text-muted); margin: 4px 0; }
   /* « Cases attaquées » (#350) : a designated square, marked until clicked again.

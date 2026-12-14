@@ -77,6 +77,7 @@ function showImport(id, data) {
   POS = data.positions || [];
   lastResult = data.result || '*';
   idx = Math.max(POS.length - 1, 0); userPinned = false;
+  resetDrill();
   renderHeaders(data.headers || {});
   document.getElementById('hdr-meta').insertAdjacentHTML('beforeend', ' · <span class="imports-badge">importée</span>');
   document.getElementById('engine').innerHTML = IMPORT_ENGINE;
@@ -96,6 +97,7 @@ async function openImport(id) {
 function closeImport() {
   IMPORT_ID = '';
   POS = []; idx = 0; lastResult = '*';
+  resetDrill();
   if (window.__cgSetFen) window.__cgSetFen(null, null, false);
   document.getElementById('moves').innerHTML = '';
   document.getElementById('hdr-meta').textContent = '—';

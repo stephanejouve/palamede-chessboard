@@ -9,6 +9,9 @@
 * ``GET /api/me/imports/{game_id}`` — the stored PGN.
 * ``GET /api/me/imports/{game_id}/positions`` — the positions to replay it
   in the viewer, the shape of ``/api/positions`` (#376, step 2).
+* ``POST /api/me/imports/{game_id}/drill`` — one step of a training on a
+  passage of the game (#376, step 3) : the server plays the other side's
+  moves, judges the player's (:mod:`palamede_chessboard.drill`).
 * ``DELETE /api/me/imports/{game_id}``.
 
 The owner is the token's player, never a name from the request. An
@@ -25,7 +28,8 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict
 
-from palamede_chessboard import imports
+from palamede_chessboard import drill, imports
+from palamede_chessboard.chessboard_state import GameState
 from palamede_chessboard.viewer.models import _games_dir
 from palamede_chessboard.viewer.routers.players import player_of_token
 from palamede_chessboard.viewer.routers.positions import walk_positions
@@ -44,6 +48,18 @@ class ImportPayload(BaseModel):
     url: str | None = None
 
 
+class DrillPayload(BaseModel):
+    """Body of ``POST /api/me/imports/{game_id}/drill`` : the passage and the step."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    side: str
+    start: int
+    end: int
+    ply: int
+    uci: str | None = None
+
+
 def _refused(exc: imports.ImportRefused) -> HTTPException:
     if isinstance(exc, imports.NotFound):
         return HTTPException(404, str(exc))
@@ -54,6 +70,15 @@ def _refused(exc: imports.ImportRefused) -> HTTPException:
     if isinstance(exc, imports.LichessUnavailable):
         return HTTPException(502, str(exc))
     return HTTPException(422, str(exc))
+
+
+def _my_import(request: Request, game_id: str) -> GameState:
+    """The token's player's import, as a game ; 404 as an unknown game otherwise."""
+    who = player_of_token(request)["player"]
+    try:
+        return imports.load(_games_dir(), who, game_id)
+    except imports.ImportRefused as exc:
+        raise _refused(exc) from exc
 
 
 def build_imports_router() -> APIRouter:
@@ -97,17 +122,25 @@ def build_imports_router() -> APIRouter:
 
     @router.get("/api/me/imports/{game_id}/positions")
     def my_import_positions(game_id: str, request: Request, response: Response) -> dict:
-        who = player_of_token(request)["player"]
-        try:
-            state = imports.load(_games_dir(), who, game_id)
-        except imports.ImportRefused as exc:
-            raise _refused(exc) from exc
+        state = _my_import(request, game_id)
         response.headers["Cache-Control"] = "no-store"
         return {
             "headers": state.metadata.to_pgn_headers(),
             "positions": walk_positions(state),
             "result": state.metadata.result,
         }
+
+    @router.post("/api/me/imports/{game_id}/drill")
+    def drill_step(
+        game_id: str, payload: DrillPayload, request: Request, response: Response
+    ) -> dict:
+        state = _my_import(request, game_id)
+        try:
+            result = drill.step(state, **payload.model_dump())
+        except drill.DrillRefused as exc:
+            raise HTTPException(422, str(exc)) from exc
+        response.headers["Cache-Control"] = "no-store"
+        return result
 
     @router.delete("/api/me/imports/{game_id}")
     def delete_my_import(game_id: str, request: Request) -> dict:

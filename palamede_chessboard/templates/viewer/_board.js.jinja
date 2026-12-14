@@ -41,6 +41,8 @@ function restoreBoard() {
 }
 
 async function onUserDrop(from, to) {
+  // A training on an imported game (#376) judges the move itself : no game to post to.
+  if (typeof window.drillDrop === 'function' && window.drillDrop(from + to)) return;
   const gid = window.gameId();  // the displayed game, not the search box (#46)
   if (!gid) return;
   hideMoveError();
@@ -130,7 +132,8 @@ window.__cgSetFen = function(fen, turn, interactive, lastMove) {
     turnColor: turn || undefined,
     movable: {
       free: true,  // server validates via POST /move ; client is permissive
-      color: interactive && !designating() ? 'both' : undefined,
+      // ``interactive`` may name the one side that plays (a training, #376).
+      color: interactive && !designating() ? (interactive === true ? 'both' : interactive) : undefined,
       showDests: false,
       events: { after: onUserDrop },
     },
