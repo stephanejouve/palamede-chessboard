@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.33.0...v0.34.0) (2026-12-14)
+
+
+### Features
+
+* **imports:** importer une partie finie (PGN ou lien Lichess), privée à son joueur ([#376](https://github.com/stephanejouve/palamede-chessboard/issues/376), étape 1) ([#377](https://github.com/stephanejouve/palamede-chessboard/issues/377)) ([ce6fbe0](https://github.com/stephanejouve/palamede-chessboard/commit/ce6fbe0037aa07b29db89ac20b12301cfaafc0f2))
+
 ## [0.33.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.32.0...v0.33.0) (2026-12-10)
 
 
