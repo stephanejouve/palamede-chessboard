@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.34.0...v0.35.0) (2026-12-14)
+
+
+### Features
+
+* **viewer:** section « Parties importées » — importer, rejouer, télécharger, supprimer ([#376](https://github.com/stephanejouve/palamede-chessboard/issues/376), étape 2) ([#379](https://github.com/stephanejouve/palamede-chessboard/issues/379)) ([2198d81](https://github.com/stephanejouve/palamede-chessboard/commit/2198d8174bf919b246a199c8cef23a5aa42f2892))
+
 ## [0.34.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.33.0...v0.34.0) (2026-12-14)
 
 
