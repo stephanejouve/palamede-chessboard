@@ -1,5 +1,6 @@
 {
   "routes": [
+    "DELETE /api/me/imports/{game_id}",
     "DELETE /api/me/repertoire/{color}",
     "DELETE /api/me/tokens/{token_id}",
     "GET /",
@@ -17,6 +18,8 @@
     "GET /api/games/{game_id}/stream",
     "GET /api/health",
     "GET /api/me",
+    "GET /api/me/imports",
+    "GET /api/me/imports/{game_id}",
     "GET /api/me/repertoire",
     "GET /api/me/repertoire/{color}",
     "GET /api/me/tokens",
@@ -46,6 +49,7 @@
     "POST /api/games/{game_id}/resign",
     "POST /api/games/{game_id}/synced",
     "POST /api/lessons",
+    "POST /api/me/imports",
     "POST /api/me/recovery",
     "POST /api/players",
     "POST /api/session",
@@ -646,6 +650,7 @@
     }
   ],
   "routes_without_tool": {
+    "DELETE /api/me/imports/{game_id}": "#376 : une partie importée est privée au joueur du jeton ; chess_import_game attend, comme le répertoire, que le MCP refuse l'appelant non authentifié (mode strict, #268).",
     "DELETE /api/me/repertoire/{color}": "#373 : le répertoire appartient au joueur du jeton ; ses outils MCP attendent que le MCP refuse l'appelant non authentifié (mode strict, #268).",
     "DELETE /api/me/tokens/{token_id}": "#351 : gérer ses jetons demande une identité, et le MCP n'authentifie pas encore (#34) ; un agent gère les siens par la commande palamede-players.",
     "GET /": "Page HTML du viewer.",
@@ -656,6 +661,8 @@
     "GET /api/coach/reports/{game_id}": "#265 : le domaine coach (exercices, progression, rapports) n'a aucun outil MCP.",
     "GET /api/games/{game_id}/stream": "Server-Sent Events ; le MCP est en requête-réponse, un agent relit chess_view_state.",
     "GET /api/health": "Santé HTTP du viewer ; le serveur MCP répond sur /healthz.",
+    "GET /api/me/imports": "#376 : une partie importée est privée au joueur du jeton ; chess_import_game attend, comme le répertoire, que le MCP refuse l'appelant non authentifié (mode strict, #268).",
+    "GET /api/me/imports/{game_id}": "#376 : une partie importée est privée au joueur du jeton ; chess_import_game attend, comme le répertoire, que le MCP refuse l'appelant non authentifié (mode strict, #268).",
     "GET /api/me/repertoire": "#373 : le répertoire appartient au joueur du jeton ; ses outils MCP attendent que le MCP refuse l'appelant non authentifié (mode strict, #268).",
     "GET /api/me/repertoire/{color}": "#373 : le répertoire appartient au joueur du jeton ; ses outils MCP attendent que le MCP refuse l'appelant non authentifié (mode strict, #268).",
     "GET /api/me/tokens": "#351 : gérer ses jetons demande une identité, et le MCP n'authentifie pas encore (#34) ; un agent gère les siens par la commande palamede-players.",
@@ -675,6 +682,7 @@
     "POST /api/games/{game_id}/board": "Pont du Tablier (eBoard Chessnut) : déclaration et synchronisation d'un échiquier physique, sans objet pour un agent.",
     "POST /api/games/{game_id}/clock/off": "La partie se joue sans pendule, définitivement (#316) : commande du viewer et du Tablier. Un agent crée sa partie sans cadence (chess_create_game) ; couper la pendule d'une partie en cours par MCP reste à décider (#325).",
     "POST /api/games/{game_id}/synced": "Pont du Tablier (eBoard Chessnut) : déclaration et synchronisation d'un échiquier physique, sans objet pour un agent.",
+    "POST /api/me/imports": "#376 : une partie importée est privée au joueur du jeton ; chess_import_game attend, comme le répertoire, que le MCP refuse l'appelant non authentifié (mode strict, #268).",
     "POST /api/me/recovery": "#351 : le jeton de récupération ne sert qu'à rouvrir une session de navigateur ; un agent n'en a pas l'usage.",
     "POST /api/players": "#351 : l'inscription ouverte se fait depuis la page du viewer, qui reçoit le cookie ; un compte d'agent est créé par l'exploitant (palamede-players).",
     "POST /api/session": "#351 : le cookie de session d'un navigateur ; un agent envoie son jeton en Bearer à chaque appel.",

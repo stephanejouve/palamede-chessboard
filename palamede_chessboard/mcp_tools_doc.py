@@ -78,6 +78,10 @@ _REPERTOIRE = (
     "#373 : le répertoire appartient au joueur du jeton ; ses outils MCP attendent que le MCP "
     "refuse l'appelant non authentifié (mode strict, #268)."
 )
+_IMPORTS = (
+    "#376 : une partie importée est privée au joueur du jeton ; chess_import_game attend, comme "
+    "le répertoire, que le MCP refuse l'appelant non authentifié (mode strict, #268)."
+)
 
 #: HTTP route without an MCP tool → why.
 ROUTES_WITHOUT_TOOL: dict[tuple[str, str], str] = {
@@ -130,6 +134,10 @@ ROUTES_WITHOUT_TOOL: dict[tuple[str, str], str] = {
     ("get", "/api/me/repertoire/{color}"): _REPERTOIRE,
     ("put", "/api/me/repertoire/{color}"): _REPERTOIRE,
     ("delete", "/api/me/repertoire/{color}"): _REPERTOIRE,
+    ("post", "/api/me/imports"): _IMPORTS,
+    ("get", "/api/me/imports"): _IMPORTS,
+    ("get", "/api/me/imports/{game_id}"): _IMPORTS,
+    ("delete", "/api/me/imports/{game_id}"): _IMPORTS,
 }
 
 #: MCP tool without an HTTP route → why.

@@ -25,6 +25,7 @@ from pathlib import Path
 from palamede_chessboard import __version__
 from palamede_chessboard.viewer.app import build_app
 from palamede_chessboard.viewer.models import VIEWER_ROLES
+from palamede_chessboard.viewer.openapi_imports import SCHEMAS as IMPORTS_SCHEMAS
 from palamede_chessboard.viewer.openapi_repertoire import SCHEMAS as REPERTOIRE_SCHEMAS
 from palamede_chessboard.viewer.openapi_routes import (
     CONDITIONAL,
@@ -114,6 +115,7 @@ def build_spec() -> dict:
     schemas = components.setdefault("schemas", {})
     schemas.update(SCHEMAS)
     schemas.update(REPERTOIRE_SCHEMAS)
+    schemas.update(IMPORTS_SCHEMAS)
     # rated is checked by hand in new_game (a strict bool) : the model says object.
     schemas["NewGamePayload"]["properties"]["rated"] = {
         "type": "boolean",

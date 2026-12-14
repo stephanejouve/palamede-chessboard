@@ -36,6 +36,7 @@ from palamede_chessboard.viewer.routers import (
     build_devices_router,
     build_elo_router,
     build_games_router,
+    build_imports_router,
     build_lessons_router,
     build_players_router,
     build_positions_router,
@@ -58,6 +59,7 @@ ROUTERS = (
     build_lessons_router,
     build_admin_router,
     build_repertoire_router,
+    build_imports_router,
 )
 
 #: Entry templates of the page's scripts, served under /assets/ (#59).
