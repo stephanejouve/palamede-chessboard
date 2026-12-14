@@ -7,6 +7,7 @@ Assembled by :mod:`palamede_chessboard.viewer.openapi_doc`.
 from __future__ import annotations
 
 from palamede_chessboard.viewer import openapi_admin as admin
+from palamede_chessboard.viewer import openapi_imports as imports
 from palamede_chessboard.viewer import openapi_repertoire as repertoire
 
 SERVER = "https://chess.alliancejr.eu"
@@ -347,9 +348,11 @@ ERRORS = {
     "404": "Partie ou ressource introuvable",
     "409": "Conflit avec l'état de la partie ou de l'exercice",
     "412": "Version périmée : la ressource a changé depuis la lecture (If-Match)",
+    "413": "Corps trop volumineux",
     "422": "Corps ou paramètre refusé",
     "428": "Version requise : renvoyer l'ETag de la lecture en If-Match",
     "429": "Trop de parties en cours pour ce créateur",
+    "502": "Service externe (Lichess) indisponible",
     "503": "Registre, données ou moteur indisponibles côté serveur",
 }
 
@@ -405,3 +408,11 @@ OK_SCHEMAS |= repertoire.OK_SCHEMAS
 MEDIA_TYPES |= repertoire.MEDIA_TYPES
 EXTRA_ERRORS |= repertoire.EXTRA_ERRORS
 NO_403 |= repertoire.NO_403
+
+# The import routes (#376), annotated apart too.
+TOKEN_ROUTES |= imports.TOKEN_ROUTES
+DOCS |= imports.DOCS
+OK_SCHEMAS |= imports.OK_SCHEMAS
+MEDIA_TYPES |= imports.MEDIA_TYPES
+EXTRA_ERRORS |= imports.EXTRA_ERRORS
+NO_403 |= imports.NO_403

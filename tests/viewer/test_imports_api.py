@@ -1,0 +1,130 @@
+"""Imported games over HTTP (#376, step 1) : owner = the token's player, private."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from palamede_chessboard import imports
+from palamede_chessboard.players import registry
+from tests.test_imports import LICHESS_PGN, RAW_PGN, SECRET
+
+ALL = "/api/me/imports"
+ONE = "/api/me/imports/import.lichess.AbCd1234"
+
+
+@pytest.fixture
+def tokens(games_dir: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    monkeypatch.delenv(registry.REGISTRY_ENV, raising=False)
+    issued = {}
+    for pid, kind in (("stephane", "human"), ("leader", "agent")):
+        registry.add_player(games_dir, pid, kind=kind)
+        issued[pid] = registry.issue_token(games_dir, pid, label="tests")
+    issued["recovery"] = registry.issue_token(
+        games_dir, "stephane", label="tests", token_class="recovery"
+    )
+    return issued
+
+
+def _auth(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _import(client: TestClient, token: str, **body: str):
+    return client.post(ALL, json=body, headers=_auth(token))
+
+
+@pytest.mark.parametrize(
+    ("method", "path"), [("post", ALL), ("get", ALL), ("get", ONE), ("delete", ONE)]
+)
+def test_every_route_needs_an_account_token(
+    client: TestClient, tokens: dict, method: str, path: str
+) -> None:
+    kwargs = {"json": {"pgn": RAW_PGN}} if method == "post" else {}
+    assert client.request(method, path, **kwargs).status_code == 401
+    refused = client.request(method, path, headers=_auth(tokens["recovery"]), **kwargs)
+    assert refused.status_code == 401
+
+
+def test_import_a_pgn_then_export_it(client: TestClient, tokens: dict) -> None:
+    r = _import(client, tokens["stephane"], pgn=LICHESS_PGN)
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["player"] == "stephane"
+    assert body["game_id"] == "import.lichess.AbCd1234"
+    assert body["stripped_headers"] == ["LichessToken"]
+    assert SECRET not in r.text
+    got = client.get(ONE, headers=_auth(tokens["stephane"]))
+    assert got.status_code == 200
+    assert got.headers["content-type"].startswith("application/x-chess-pgn")
+    assert SECRET not in got.text and "Qxf7#" in got.text
+    listed = client.get(ALL, headers=_auth(tokens["stephane"])).json()
+    assert [g["game_id"] for g in listed["games"]] == [body["game_id"]]
+
+
+def test_an_import_is_private(client: TestClient, tokens: dict) -> None:
+    assert _import(client, tokens["stephane"], pgn=LICHESS_PGN).status_code == 201
+    other = _auth(tokens["leader"])
+    assert client.get(ONE, headers=other).status_code == 404
+    assert client.delete(ONE, headers=other).status_code == 404
+    assert client.get(ALL, headers=other).json() == {"player": "leader", "games": []}
+    # never in the general listing, nor where a game of the server is read
+    listing = client.get("/api/games", headers=_auth(tokens["stephane"])).json()
+    assert "import.lichess.AbCd1234" not in str(listing)
+    for route in ("/api/raw", "/api/positions", "/api/board.svg"):
+        r = client.get(route, params={"game_id": "import.lichess.AbCd1234"})
+        assert r.status_code == 404, route
+        assert r.json()["detail"] == client.get(route, params={"game_id": "nope"}).json()[
+            "detail"
+        ].replace("nope", "import.lichess.AbCd1234")  # the very answer of an unknown game
+
+
+def test_delete(client: TestClient, tokens: dict) -> None:
+    _import(client, tokens["stephane"], pgn=LICHESS_PGN)
+    r = client.delete(ONE, headers=_auth(tokens["stephane"]))
+    assert r.json() == {"player": "stephane", "game_id": "import.lichess.AbCd1234", "deleted": True}
+    assert client.get(ONE, headers=_auth(tokens["stephane"])).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("body", "status"),
+    [
+        ({}, 422),
+        ({"pgn": RAW_PGN, "url": "https://lichess.org/AbCd1234"}, 422),
+        ({"pgn": RAW_PGN, "owner": "leader"}, 422),
+        ({"pgn": '[Result "*"]\n\n1. e4 *'}, 422),
+        ({"pgn": "1. e4 {" + "x" * imports.MAX_BYTES + "} 1-0"}, 413),
+        ({"url": "https://evil.example/AbCd1234"}, 422),
+    ],
+    ids=["vide", "les-deux", "champ-inconnu", "en-cours", "trop-long", "hors-lichess"],
+)
+def test_refusals(client: TestClient, tokens: dict, body: dict, status: int) -> None:
+    r = client.post(ALL, json=body, headers=_auth(tokens["stephane"]))
+    assert r.status_code == status, r.text
+    assert client.get(ALL, headers=_auth(tokens["stephane"])).json()["games"] == []
+
+
+def test_twice_is_a_409(client: TestClient, tokens: dict) -> None:
+    assert _import(client, tokens["stephane"], pgn=RAW_PGN).status_code == 201
+    assert _import(client, tokens["stephane"], pgn=RAW_PGN).status_code == 409
+
+
+def test_a_lichess_link(client: TestClient, tokens: dict, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(imports, "fetch_lichess", lambda lichess_id: LICHESS_PGN)
+    r = _import(client, tokens["stephane"], url="https://lichess.org/AbCd1234")
+    assert r.status_code == 201, r.text
+    assert r.json()["stripped_headers"] == ["LichessToken"]
+
+
+def test_lichess_down_is_a_502(
+    client: TestClient, tokens: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def down(lichess_id: str) -> str:
+        raise imports.LichessUnavailable("Lichess ne répond pas : réessayez plus tard")
+
+    monkeypatch.setattr(imports, "fetch_lichess", down)
+    r = _import(client, tokens["stephane"], url="https://lichess.org/AbCd1234")
+    assert r.status_code == 502
+    assert r.json()["detail"] == "Lichess ne répond pas : réessayez plus tard"
