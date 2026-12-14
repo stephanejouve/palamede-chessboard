@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.35.0...v0.36.0) (2026-12-14)
+
+
+### Features
+
+* **drill:** s'entraîner sur un passage d'une partie importée, le serveur joue l'adversaire ([#376](https://github.com/stephanejouve/palamede-chessboard/issues/376), étape 3) ([#381](https://github.com/stephanejouve/palamede-chessboard/issues/381)) ([0190468](https://github.com/stephanejouve/palamede-chessboard/commit/0190468ad83c75d4233f0e715bb96c144c2a16a2))
+
 ## [0.35.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.34.0...v0.35.0) (2026-12-14)
 
 
