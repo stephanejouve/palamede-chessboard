@@ -89,3 +89,32 @@ def test_another_game_ends_the_training() -> None:
 def test_a_stale_answer_is_dropped() -> None:
     # Stopped or restarted while the server answered : that answer is ignored.
     assert DRILL_JS.count("if (DRILL !== d) return;") == 2
+
+
+# ---- mastery (#376, step 3, PR 2) --------------------------------------------
+
+
+def test_the_end_of_a_passage_says_where_the_series_stands() -> None:
+    step = _body(DRILL_JS, "drillStep")
+    assert "d.progress = r.progress || null;" in step
+    assert "drillVerdict(d) + (d.done ? drillProgressHtml(d.progress) : '')" in DRILL_JS
+    for outcome in ("counted", "same_day", "mastered", "reset"):
+        assert f"  {outcome}: p => " in DRILL_JS
+    # « untracked » says nothing : the server did not count it.
+    assert "untracked" not in DRILL_JS
+    assert "escapeHtml(say(p) + kept)" in _body(DRILL_JS, "drillProgressHtml")
+
+
+def test_the_trained_passages_are_listed_and_picked_again() -> None:
+    load = _body(DRILL_JS, "loadDrillPassages")
+    assert "importsFetch('GET', importPath(id) + '/drills')" in load
+    # Another game shown while the server answered : the answer is dropped.
+    assert "if (IMPORT_ID !== id) return;" in load
+    assert "loadDrillPassages();" in _body(DRILL_JS, "resetDrill")
+    assert "loadDrillPassages();" in _body(DRILL_JS, "stopDrill")
+    item = _body(DRILL_JS, "drillPassageItem")
+    assert "escapeHtml(drillPly(p.start))" in item and "escapeHtml(drillPly(p.end))" in item
+    assert 'data-drill="pick"' in item
+    pick = _body(DRILL_JS, "pickPassage")
+    assert "DRILL_START = p.start; DRILL_END = p.end; DRILL_SIDE = p.side;" in pick
+    assert "startDrill();" in pick

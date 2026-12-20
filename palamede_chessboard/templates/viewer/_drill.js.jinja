@@ -5,12 +5,16 @@
 // player plays it and goes on, the passage counted as missed (owner, 14/12).
 // Meanwhile the board holds the position to answer : no browsing, and the
 // moves list stops there. The rule lives on the server (drill.py).
+// Mastery (PR 2) : the server counts each passage, mastered after 3 successes
+// without a mistake on different days (drill_progress.py) ; the band says
+// where the series stands and lists the passages already trained.
 const drillBand = document.getElementById('drill-band');
 const DRILL_PAUSE_MS = 450;  // the player's move seen before the reply
 let DRILL_START = 0;
 let DRILL_END = 0;
 let DRILL_SIDE = 'white';
 let DRILL_NOTE = '';
+let DRILL_PASSAGES = [];  // the import's trained passages, from the server
 
 const SIDE_NAMES = { white: 'Blancs', black: 'Noirs' };
 
@@ -20,6 +24,19 @@ function drillPlayable() {
 
 function drillPly(p) { return p ? plyLabel(p) : 'départ'; }
 
+function drillPassageItem(p, k) {
+  const state = p.mastered ? 'maîtrisé' : p.streak + '/' + p.needed;
+  return '<li><span>' + SIDE_NAMES[p.side] + ' · ' + escapeHtml(drillPly(p.start)) + ' → '
+    + escapeHtml(drillPly(p.end)) + ' · ' + state + '</span>'
+    + '<button type="button" data-drill="pick" data-k="' + k + '">Reprendre</button></li>';
+}
+
+function drillPassagesHtml() {
+  if (!DRILL_PASSAGES.length) return '';
+  return '<span class="drill-note">Passages travaillés :</span><ul class="drill-passages">'
+    + DRILL_PASSAGES.map(drillPassageItem).join('') + '</ul>';
+}
+
 function drillIdleHtml() {
   return '<span class="drill-title">S\'entraîner sur cette partie</span>'
     + '<span>Passage : ' + escapeHtml(drillPly(DRILL_START)) + ' → ' + escapeHtml(drillPly(DRILL_END)) + '</span>'
@@ -27,7 +44,23 @@ function drillIdleHtml() {
     + '<button type="button" data-drill="end-here">Fin ici</button>'
     + '<select id="drill-side"><option value="white">Blancs</option><option value="black">Noirs</option></select>'
     + '<button type="button" data-drill="go">S\'entraîner</button>'
-    + (DRILL_NOTE ? '<span class="drill-note err">' + escapeHtml(DRILL_NOTE) + '</span>' : '');
+    + (DRILL_NOTE ? '<span class="drill-note err">' + escapeHtml(DRILL_NOTE) + '</span>' : '')
+    + drillPassagesHtml();
+}
+
+// What the end of the passage did to its series (server's ``progress``).
+const DRILL_OUTCOMES = {
+  counted: p => 'Réussite comptée : ' + p.streak + '/' + p.needed + ', des jours différents.',
+  same_day: p => 'Déjà comptée aujourd\'hui (' + p.streak + '/' + p.needed + ') : revenez un autre jour.',
+  mastered: p => 'Passage maîtrisé : ' + p.needed + ' réussites sans faute, ' + p.needed + ' jours différents.',
+  reset: p => 'Série remise à zéro (0/' + p.needed + ').',
+};
+
+function drillProgressHtml(p) {
+  const say = p && DRILL_OUTCOMES[p.outcome];
+  if (!say) return '';
+  const kept = p.mastered && p.outcome !== 'mastered' ? ' Toujours maîtrisé.' : '';
+  return '<span class="drill-progress">' + escapeHtml(say(p) + kept) + '</span>';
 }
 
 function drillVerdict(d) {
@@ -37,12 +70,13 @@ function drillVerdict(d) {
     : '<span class="drill-ok">Passage réussi sans faute.</span>';
 }
 
+
 function drillRunHtml(d) {
   const ask = d.done ? '' : '<span class="drill-note">À vous : le coup des ' + SIDE_NAMES[d.side] + '.</span>';
   return '<span class="drill-title">Entraînement · ' + SIDE_NAMES[d.side] + ' · ' + escapeHtml(drillPly(d.start))
     + ' → ' + escapeHtml(drillPly(d.end)) + ' · erreurs : ' + d.mistakes + '</span>'
     + (d.note ? '<span class="drill-note err">' + escapeHtml(d.note) + '</span>' : ask)
-    + drillVerdict(d)
+    + drillVerdict(d) + (d.done ? drillProgressHtml(d.progress) : '')
     + '<button type="button" data-drill="go">Recommencer</button>'
     + '<button type="button" data-drill="stop">Arrêter</button>';
 }
@@ -61,7 +95,19 @@ function resetDrill() {
   DRILL_NOTE = '';
   DRILL_START = 0;
   DRILL_END = Math.max(POS.length - 1, 0);
+  DRILL_PASSAGES = [];
   renderDrill();
+  loadDrillPassages();
+}
+
+// The import's trained passages ; dropped if another game was shown meanwhile.
+async function loadDrillPassages() {
+  const id = IMPORT_ID;
+  if (!id) return;
+  const got = await importsFetch('GET', importPath(id) + '/drills');
+  if (IMPORT_ID !== id) return;
+  DRILL_PASSAGES = got.ok ? (got.data.passages || []) : [];
+  if (!DRILL) renderDrill();
 }
 
 function drillShow(p) {
@@ -97,7 +143,7 @@ async function drillStep(uci) {
     if (DRILL !== d) return;
     d.busy = false;
   }
-  d.ply = r.ply; d.done = r.done;
+  d.ply = r.ply; d.done = r.done; d.progress = r.progress || null;
   drillShow(d.ply);
 }
 
@@ -114,6 +160,14 @@ function stopDrill() {
   const end = DRILL ? DRILL.end : idx;
   DRILL = null;
   drillShow(end);
+  loadDrillPassages();
+}
+
+function pickPassage(k) {
+  const p = DRILL_PASSAGES[k];
+  if (!p) return;
+  DRILL_START = p.start; DRILL_END = p.end; DRILL_SIDE = p.side;
+  startDrill();
 }
 
 // Called by the board module on a drop : true when a training took it.
@@ -130,6 +184,7 @@ drillBand.addEventListener('click', ev => {
   const act = button.dataset.drill;
   if (act === 'go') { startDrill(); return; }
   if (act === 'stop') { stopDrill(); return; }
+  if (act === 'pick') { pickPassage(Number(button.dataset.k)); return; }
   if (act === 'start-here') DRILL_START = idx;
   else DRILL_END = idx;
   DRILL_NOTE = '';

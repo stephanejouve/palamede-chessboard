@@ -11,8 +11,12 @@
   in the viewer, the shape of ``/api/positions`` (#376, step 2).
 * ``POST /api/me/imports/{game_id}/drill`` — one step of a training on a
   passage of the game (#376, step 3) : the server plays the other side's
-  moves, judges the player's (:mod:`palamede_chessboard.drill`).
-* ``DELETE /api/me/imports/{game_id}``.
+  moves, judges the player's (:mod:`palamede_chessboard.drill`). The end
+  of the passage carries its ``progress`` towards mastery (PR 2,
+  :mod:`palamede_chessboard.drill_progress`).
+* ``GET /api/me/imports/{game_id}/drills`` — the passages trained on the
+  game and their progress.
+* ``DELETE /api/me/imports/{game_id}`` — the game and its progress.
 
 The owner is the token's player, never a name from the request. An
 imported game is private : another player's id answers 404, as an id that
@@ -28,7 +32,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict
 
-from palamede_chessboard import drill, imports
+from palamede_chessboard import drill, drill_progress, imports
 from palamede_chessboard.chessboard_state import GameState
 from palamede_chessboard.viewer.models import _games_dir
 from palamede_chessboard.viewer.routers.players import player_of_token
@@ -81,6 +85,45 @@ def _my_import(request: Request, game_id: str) -> GameState:
         raise _refused(exc) from exc
 
 
+def _track(who: str, game_id: str, payload: DrillPayload, result: dict) -> None:
+    """Keep the step's mark on the passage's attempt ; its progress when it ends."""
+    passage = drill_progress.Passage(payload.side, payload.start, payload.end)
+    games_dir = _games_dir()
+    if payload.uci is None:
+        drill_progress.begin(games_dir, who, game_id, passage)
+    elif result["correct"] is False:
+        drill_progress.miss(games_dir, who, game_id, passage)
+    if result["done"]:
+        result["progress"] = drill_progress.finish(games_dir, who, game_id, passage)
+
+
+def _add_drill_routes(router: APIRouter) -> None:
+    """The training routes (#376, step 3) : a step, and the passages' progress."""
+
+    @router.post("/api/me/imports/{game_id}/drill")
+    def drill_step(
+        game_id: str, payload: DrillPayload, request: Request, response: Response
+    ) -> dict:
+        state = _my_import(request, game_id)
+        try:
+            result = drill.step(state, **payload.model_dump())
+            _track(player_of_token(request)["player"], game_id, payload, result)
+        except (drill.DrillRefused, drill_progress.TooManyPassages) as exc:
+            raise HTTPException(422, str(exc)) from exc
+        response.headers["Cache-Control"] = "no-store"
+        return result
+
+    @router.get("/api/me/imports/{game_id}/drills")
+    def my_import_drills(game_id: str, request: Request, response: Response) -> dict:
+        _my_import(request, game_id)  # 404 unless the token's player owns it
+        who = player_of_token(request)["player"]
+        response.headers["Cache-Control"] = "no-store"
+        return {
+            "game_id": game_id,
+            "passages": drill_progress.passages(_games_dir(), who, game_id),
+        }
+
+
 def build_imports_router() -> APIRouter:
     """Return the ``imports`` ``APIRouter`` ready to mount on ``build_app``."""
     router = APIRouter(tags=["imports"])
@@ -130,17 +173,7 @@ def build_imports_router() -> APIRouter:
             "result": state.metadata.result,
         }
 
-    @router.post("/api/me/imports/{game_id}/drill")
-    def drill_step(
-        game_id: str, payload: DrillPayload, request: Request, response: Response
-    ) -> dict:
-        state = _my_import(request, game_id)
-        try:
-            result = drill.step(state, **payload.model_dump())
-        except drill.DrillRefused as exc:
-            raise HTTPException(422, str(exc)) from exc
-        response.headers["Cache-Control"] = "no-store"
-        return result
+    _add_drill_routes(router)
 
     @router.delete("/api/me/imports/{game_id}")
     def delete_my_import(game_id: str, request: Request) -> dict:
@@ -149,6 +182,7 @@ def build_imports_router() -> APIRouter:
             imports.delete(_games_dir(), who, game_id)
         except imports.ImportRefused as exc:
             raise _refused(exc) from exc
+        drill_progress.forget(_games_dir(), who, game_id)
         log.info("imports : %s deleted %s", who, game_id)
         return {"player": who, "game_id": game_id, "deleted": True}
 
