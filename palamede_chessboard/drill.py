@@ -8,9 +8,10 @@ goes on with the opponent's reply ; another one is refused and the move
 expected is told, the player plays it and goes on (owner, 14/12).
 
 Stateless : each step says the position the player answers (``ply``) and the
-game is the reference, so nothing is stored here. Progress and mastery come
-next (#376, step 3, PR 2). Only the squares are compared : the viewer sends a
-queen for every promotion, the game may have taken a knight.
+game is the reference, so nothing is stored here ; the route keeps the
+attempts and the mastery of each passage in :mod:`.drill_progress` (#376,
+step 3, PR 2). Only the squares are compared : the viewer sends a queen for
+every promotion, the game may have taken a knight.
 """
 
 from __future__ import annotations

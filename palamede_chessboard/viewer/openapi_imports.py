@@ -8,6 +8,7 @@ _ALL = "/api/me/imports"
 _ONE = "/api/me/imports/{game_id}"
 _POSITIONS = "/api/me/imports/{game_id}/positions"
 _DRILL = "/api/me/imports/{game_id}/drill"
+_DRILLS = "/api/me/imports/{game_id}/drills"
 _TAG = "parties"
 _PRIVATE = (
     "Une partie importée n'est visible que de son propriétaire : pour tout autre joueur, 404 "
@@ -20,6 +21,7 @@ TOKEN_ROUTES = {
     ("get", _ONE),
     ("get", _POSITIONS),
     ("post", _DRILL),
+    ("get", _DRILLS),
     ("delete", _ONE),
 }
 
@@ -58,13 +60,22 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "avec `uci`, le coup du joueur à `ply` est jugé contre celui de la partie (cases de "
         "départ et d'arrivée seules). Faux : `correct` false, `expected` dit le coup de la "
         "partie, `ply` ne bouge pas. Juste : `reply` porte la réponse de l'adversaire tant que "
-        "le passage continue ; `ply` est la position suivante à jouer, `done` à la fin. Sans "
-        "état : rien n'est enregistré. 422 pour un passage ou un pas impossible. " + _PRIVATE,
+        "le passage continue ; `ply` est la position suivante à jouer, `done` à la fin, avec "
+        "`progress` : la série vers la maîtrise (3 réussites sans faute, des jours "
+        "différents). Le début ouvre une tentative, un coup faux la marque ratée. 422 pour un "
+        "passage ou un pas impossible. " + _PRIVATE,
+        _TAG,
+    ),
+    ("get", _DRILLS): (
+        "Mes passages travaillés",
+        "Les passages entraînés sur cette partie et leur progression : série en cours, "
+        "maîtrise (3 réussites sans faute, des jours différents ; un échec remet à zéro) "
+        "(#376, étape 3). " + _PRIVATE,
         _TAG,
     ),
     ("delete", _ONE): (
         "Supprimer une partie importée",
-        _PRIVATE,
+        "La partie et la progression de ses passages. " + _PRIVATE,
         _TAG,
     ),
 }
@@ -74,6 +85,7 @@ OK_SCHEMAS = {
     ("get", _ALL): "ImportedGames",
     ("get", _POSITIONS): "PositionsResponse",
     ("post", _DRILL): "DrillStep",
+    ("get", _DRILLS): "DrillPassages",
     ("delete", _ONE): "ImportedGameDeleted",
 }
 
@@ -84,6 +96,7 @@ EXTRA_ERRORS = {
     ("get", _ONE): ["404", "422"],
     ("get", _POSITIONS): ["404", "422"],
     ("post", _DRILL): ["404", "422"],
+    ("get", _DRILLS): ["404", "422"],
     ("delete", _ONE): ["404", "422"],
 }
 
@@ -100,6 +113,22 @@ _SUMMARY = {
     "imported": {"type": "string", "format": "date-time"},
 }
 _SUMMARY_KEYS = list(_SUMMARY)
+
+_DAY = {"type": ["string", "null"], "format": "date"}
+_PASSAGE = {
+    "side": {"type": "string", "enum": ["white", "black"]},
+    "start": {"type": "integer"},
+    "end": {"type": "integer"},
+    "streak": {"type": "integer", "description": "réussites sans faute d'affilée, jours distincts"},
+    "streak_day": {**_DAY, "description": "jour de la dernière réussite comptée"},
+    "mastered": {"type": "boolean"},
+    "mastered_on": _DAY,
+    "needed": {"type": "integer", "description": "réussites pour la maîtrise"},
+    "attempts": {"type": "integer"},
+    "successes": {"type": "integer"},
+    "last": {**_DAY, "description": "jour de la dernière tentative terminée"},
+}
+_PASSAGE_KEYS = list(_PASSAGE)
 
 SCHEMAS: dict[str, dict] = {
     "ImportedGame": _obj(_SUMMARY, _SUMMARY_KEYS),
@@ -143,8 +172,31 @@ SCHEMAS: dict[str, dict] = {
             },
             "ply": {"type": "integer", "description": "la position où le joueur répond"},
             "done": {"type": "boolean"},
+            "progress": {
+                **ref("DrillProgress"),
+                "description": "à la fin du passage seulement : la tentative comptée",
+            },
         },
         ["correct", "expected", "reply", "ply", "done"],
+    ),
+    "DrillPassage": _obj(_PASSAGE, _PASSAGE_KEYS),
+    "DrillProgress": _obj(
+        {
+            **_PASSAGE,
+            "outcome": {
+                "type": "string",
+                "enum": ["counted", "same_day", "mastered", "reset", "untracked"],
+                "description": "ce que la tentative a fait de la série",
+            },
+        },
+        [*_PASSAGE_KEYS, "outcome"],
+    ),
+    "DrillPassages": _obj(
+        {
+            "game_id": {"type": "string"},
+            "passages": {"type": "array", "items": ref("DrillPassage")},
+        },
+        ["game_id", "passages"],
     ),
     "ImportedGameDeleted": _obj(
         {

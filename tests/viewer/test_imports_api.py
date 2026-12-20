@@ -39,7 +39,14 @@ def _import(client: TestClient, token: str, **body: str):
 
 @pytest.mark.parametrize(
     ("method", "path"),
-    [("post", ALL), ("get", ALL), ("get", ONE), ("get", POSITIONS), ("delete", ONE)],
+    [
+        ("post", ALL),
+        ("get", ALL),
+        ("get", ONE),
+        ("get", POSITIONS),
+        ("get", ONE + "/drills"),
+        ("delete", ONE),
+    ],
 )
 def test_every_route_needs_an_account_token(
     client: TestClient, tokens: dict, method: str, path: str
@@ -213,3 +220,80 @@ def test_training_takes_no_other_field(client: TestClient, tokens: dict) -> None
     _import(client, tokens["stephane"], pgn=LICHESS_PGN)
     r = client.post(DRILL, json={**STEP, "player": "leader"}, headers=_auth(tokens["stephane"]))
     assert r.status_code == 422
+
+
+# ---- mastery (#376, step 3, PR 2) --------------------------------------------
+
+DRILLS = ONE + "/drills"
+# LICHESS_PGN : 1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#, White's moves to find.
+WHITE_MOVES = (("e2e4", 0), ("f1c4", 2), ("d1h5", 4), ("h5f7", 6))
+
+
+def _play_passage(client: TestClient, me: dict, *, wrong_at: int | None = None) -> dict:
+    """The whole passage as White ; one wrong move first at ``wrong_at`` if given."""
+    assert client.post(DRILL, json=STEP, headers=me).json()["done"] is False
+    last: dict = {}
+    for uci, ply in WHITE_MOVES:
+        if ply == wrong_at:
+            assert (
+                client.post(DRILL, json={**STEP, "ply": ply, "uci": "a2a3"}, headers=me).json()[
+                    "correct"
+                ]
+                is False
+            )
+        last = client.post(DRILL, json={**STEP, "ply": ply, "uci": uci}, headers=me).json()
+        assert "progress" in last if ply == 6 else "progress" not in last
+    return last
+
+
+def test_the_end_of_a_passage_says_its_progress(client: TestClient, tokens: dict) -> None:
+    _import(client, tokens["stephane"], pgn=LICHESS_PGN)
+    me = _auth(tokens["stephane"])
+    end = _play_passage(client, me)
+    assert end["done"] is True
+    progress = end["progress"]
+    assert progress["outcome"] == "counted" and progress["streak"] == 1
+    assert progress["mastered"] is False and progress["needed"] == 3
+    # The same day : counted once.
+    assert _play_passage(client, me)["progress"]["outcome"] == "same_day"
+
+
+def test_a_wrong_move_resets_the_series(client: TestClient, tokens: dict) -> None:
+    _import(client, tokens["stephane"], pgn=LICHESS_PGN)
+    me = _auth(tokens["stephane"])
+    _play_passage(client, me)
+    progress = _play_passage(client, me, wrong_at=4)["progress"]
+    assert progress["outcome"] == "reset" and progress["streak"] == 0
+    assert progress["attempts"] == 2 and progress["successes"] == 1
+
+
+def test_the_passages_trained_are_listed(client: TestClient, tokens: dict) -> None:
+    _import(client, tokens["stephane"], pgn=LICHESS_PGN)
+    me = _auth(tokens["stephane"])
+    empty = client.get(DRILLS, headers=me)
+    assert empty.status_code == 200 and empty.headers["cache-control"] == "no-store"
+    assert empty.json() == {"game_id": "import.lichess.AbCd1234", "passages": []}
+    _play_passage(client, me)
+    [passage] = client.get(DRILLS, headers=me).json()["passages"]
+    assert (passage["side"], passage["start"], passage["end"]) == ("white", 0, 7)
+    assert passage["streak"] == 1 and "attempt" not in passage and "outcome" not in passage
+
+
+def test_someone_else_s_passages_are_a_404(client: TestClient, tokens: dict) -> None:
+    _import(client, tokens["stephane"], pgn=LICHESS_PGN)
+    _play_passage(client, _auth(tokens["stephane"]))
+    r = client.get(DRILLS, headers=_auth(tokens["leader"]))
+    assert r.status_code == 404 and r.json()["detail"] == "Partie importée introuvable"
+    # Leader's own import of the same game starts from nothing.
+    _import(client, tokens["leader"], pgn=LICHESS_PGN)
+    assert client.get(DRILLS, headers=_auth(tokens["leader"])).json()["passages"] == []
+
+
+def test_deleting_the_import_forgets_its_passages(client: TestClient, tokens: dict) -> None:
+    _import(client, tokens["stephane"], pgn=LICHESS_PGN)
+    me = _auth(tokens["stephane"])
+    _play_passage(client, me)
+    assert client.delete(ONE, headers=me).status_code == 200
+    assert client.get(DRILLS, headers=me).status_code == 404
+    _import(client, tokens["stephane"], pgn=LICHESS_PGN)
+    assert client.get(DRILLS, headers=me).json()["passages"] == []

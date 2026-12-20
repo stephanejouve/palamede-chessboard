@@ -139,6 +139,7 @@ ROUTES_WITHOUT_TOOL: dict[tuple[str, str], str] = {
     ("get", "/api/me/imports/{game_id}"): _IMPORTS,
     ("get", "/api/me/imports/{game_id}/positions"): _IMPORTS,
     ("post", "/api/me/imports/{game_id}/drill"): _IMPORTS,
+    ("get", "/api/me/imports/{game_id}/drills"): _IMPORTS,
     ("delete", "/api/me/imports/{game_id}"): _IMPORTS,
 }
 

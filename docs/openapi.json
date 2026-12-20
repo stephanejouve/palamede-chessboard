@@ -4379,7 +4379,7 @@
             }
           }
         },
-        "description": "Une partie importée n'est visible que de son propriétaire : pour tout autre joueur, 404 comme une partie inexistante. ",
+        "description": "La partie et la progression de ses passages. Une partie importée n'est visible que de son propriétaire : pour tout autre joueur, 404 comme une partie inexistante. ",
         "security": [
           {
             "jetonJoueur": []
@@ -4545,7 +4545,85 @@
             }
           }
         },
-        "description": "Un pas de l'entraînement sur un passage `[start, end)` de la partie, en demi-coups, côté `side` (#376, étape 3). Sans `uci`, le passage commence (`ply` = `start`) ; avec `uci`, le coup du joueur à `ply` est jugé contre celui de la partie (cases de départ et d'arrivée seules). Faux : `correct` false, `expected` dit le coup de la partie, `ply` ne bouge pas. Juste : `reply` porte la réponse de l'adversaire tant que le passage continue ; `ply` est la position suivante à jouer, `done` à la fin. Sans état : rien n'est enregistré. 422 pour un passage ou un pas impossible. Une partie importée n'est visible que de son propriétaire : pour tout autre joueur, 404 comme une partie inexistante. ",
+        "description": "Un pas de l'entraînement sur un passage `[start, end)` de la partie, en demi-coups, côté `side` (#376, étape 3). Sans `uci`, le passage commence (`ply` = `start`) ; avec `uci`, le coup du joueur à `ply` est jugé contre celui de la partie (cases de départ et d'arrivée seules). Faux : `correct` false, `expected` dit le coup de la partie, `ply` ne bouge pas. Juste : `reply` porte la réponse de l'adversaire tant que le passage continue ; `ply` est la position suivante à jouer, `done` à la fin, avec `progress` : la série vers la maîtrise (3 réussites sans faute, des jours différents). Le début ouvre une tentative, un coup faux la marque ratée. 422 pour un passage ou un pas impossible. Une partie importée n'est visible que de son propriétaire : pour tout autre joueur, 404 comme une partie inexistante. ",
+        "security": [
+          {
+            "jetonJoueur": []
+          }
+        ]
+      }
+    },
+    "/api/me/imports/{game_id}/drills": {
+      "get": {
+        "tags": [
+          "parties"
+        ],
+        "summary": "Mes passages travaillés",
+        "operationId": "my_import_drills_api_me_imports__game_id__drills_get",
+        "parameters": [
+          {
+            "name": "game_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Game Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrillPassages"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, révoqué ou inconnu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Partie ou ressource introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registre, données ou moteur indisponibles côté serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Les passages entraînés sur cette partie et leur progression : série en cours, maîtrise (3 réussites sans faute, des jours différents ; un échec remet à zéro) (#376, étape 3). Une partie importée n'est visible que de son propriétaire : pour tout autre joueur, 404 comme une partie inexistante. ",
         "security": [
           {
             "jetonJoueur": []
@@ -6371,6 +6449,10 @@
           },
           "done": {
             "type": "boolean"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/DrillProgress",
+            "description": "à la fin du passage seulement : la tentative comptée"
           }
         },
         "required": [
@@ -6379,6 +6461,178 @@
           "reply",
           "ply",
           "done"
+        ]
+      },
+      "DrillPassage": {
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string",
+            "enum": [
+              "white",
+              "black"
+            ]
+          },
+          "start": {
+            "type": "integer"
+          },
+          "end": {
+            "type": "integer"
+          },
+          "streak": {
+            "type": "integer",
+            "description": "réussites sans faute d'affilée, jours distincts"
+          },
+          "streak_day": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "jour de la dernière réussite comptée"
+          },
+          "mastered": {
+            "type": "boolean"
+          },
+          "mastered_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "needed": {
+            "type": "integer",
+            "description": "réussites pour la maîtrise"
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "successes": {
+            "type": "integer"
+          },
+          "last": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "jour de la dernière tentative terminée"
+          }
+        },
+        "required": [
+          "side",
+          "start",
+          "end",
+          "streak",
+          "streak_day",
+          "mastered",
+          "mastered_on",
+          "needed",
+          "attempts",
+          "successes",
+          "last"
+        ]
+      },
+      "DrillProgress": {
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string",
+            "enum": [
+              "white",
+              "black"
+            ]
+          },
+          "start": {
+            "type": "integer"
+          },
+          "end": {
+            "type": "integer"
+          },
+          "streak": {
+            "type": "integer",
+            "description": "réussites sans faute d'affilée, jours distincts"
+          },
+          "streak_day": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "jour de la dernière réussite comptée"
+          },
+          "mastered": {
+            "type": "boolean"
+          },
+          "mastered_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "needed": {
+            "type": "integer",
+            "description": "réussites pour la maîtrise"
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "successes": {
+            "type": "integer"
+          },
+          "last": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "jour de la dernière tentative terminée"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "counted",
+              "same_day",
+              "mastered",
+              "reset",
+              "untracked"
+            ],
+            "description": "ce que la tentative a fait de la série"
+          }
+        },
+        "required": [
+          "side",
+          "start",
+          "end",
+          "streak",
+          "streak_day",
+          "mastered",
+          "mastered_on",
+          "needed",
+          "attempts",
+          "successes",
+          "last",
+          "outcome"
+        ]
+      },
+      "DrillPassages": {
+        "type": "object",
+        "properties": {
+          "game_id": {
+            "type": "string"
+          },
+          "passages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DrillPassage"
+            }
+          }
+        },
+        "required": [
+          "game_id",
+          "passages"
         ]
       },
       "ImportedGameDeleted": {
