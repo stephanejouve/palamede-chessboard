@@ -160,3 +160,15 @@ def test_today_is_the_players_calendar_day(monkeypatch: pytest.MonkeyPatch) -> N
 
     monkeypatch.setattr(drill_progress, "datetime", Clock)
     assert drill_progress.today() == date(2026, 12, 21)
+
+
+def test_the_end_of_an_unknown_passage_stores_nothing_even_at_the_cap(
+    games_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Review Admin #384 : past the cap, the end of a passage never begun (a
+    # restart mid-passage) said 422 on a right move ; it is now untracked.
+    monkeypatch.setattr(drill_progress, "MAX_PASSAGES", 1)
+    drill_progress.begin(games_dir, "stephane", GAME, Passage("white", 0, 3))
+    got = drill_progress.finish(games_dir, "stephane", GAME, WHITE, day=_day(0))
+    assert got["outcome"] == "untracked" and got["streak"] == 0 and got["attempts"] == 0
+    assert [p["end"] for p in drill_progress.passages(games_dir, "stephane", GAME)] == [3]
