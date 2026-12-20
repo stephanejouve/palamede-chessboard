@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.36.0...v0.37.0) (2026-12-20)
+
+
+### Features
+
+* **drill:** suivi de maîtrise des passages travaillés ([#376](https://github.com/stephanejouve/palamede-chessboard/issues/376), étape 3, PR 2/3) ([#384](https://github.com/stephanejouve/palamede-chessboard/issues/384)) ([b188f9d](https://github.com/stephanejouve/palamede-chessboard/commit/b188f9db2c6a81e70645b1e773146a9368e1e37a))
+
 ## [0.36.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.35.0...v0.36.0) (2026-12-14)
 
 
