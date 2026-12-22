@@ -7,6 +7,8 @@
 * ``PUT /api/me/repertoire/{color}`` — body ``{pgn}`` : creates the colour,
   or replaces it when ``If-Match`` names the version read (428 without it,
   412 when it changed meanwhile). An invalid PGN is a 422, nothing written.
+  Several chapters (a study export) are merged into one tree (step 3a) ;
+  ``imported`` in the answer says how many, empty or already there.
 * ``DELETE /api/me/repertoire/{color}`` — with ``If-Match`` too.
 
 The owner is the token's player (account classes : ``api``, ``browser``,
