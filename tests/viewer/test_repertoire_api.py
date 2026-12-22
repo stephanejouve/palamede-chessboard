@@ -17,6 +17,8 @@ CHAPTER = """[Event "Caro-Kann, echange"]
 """
 ALL = "/api/me/repertoire"
 BLACK = "/api/me/repertoire/black"
+REVIEW = "/api/me/repertoire/black/review"
+STEP = "/api/me/repertoire/black/review/step"
 
 
 @pytest.fixture
@@ -43,12 +45,21 @@ def _put(client: TestClient, token: str, pgn: str, if_match: str | None = None):
 
 @pytest.mark.parametrize(
     ("method", "path"),
-    [("get", ALL), ("get", BLACK), ("put", BLACK), ("delete", BLACK)],
+    [
+        ("get", ALL),
+        ("get", BLACK),
+        ("put", BLACK),
+        ("delete", BLACK),
+        ("get", REVIEW),
+        ("post", STEP),
+    ],
 )
 def test_every_route_needs_an_account_token(
     client: TestClient, tokens: dict, method: str, path: str
 ) -> None:
     kwargs = {"json": {"pgn": CHAPTER}} if method == "put" else {}
+    if method == "post":
+        kwargs = {"json": {"moves": [], "move": None}}
     assert client.request(method, path, **kwargs).status_code == 401
     refused = client.request(method, path, headers=_auth(tokens["recovery"]), **kwargs)
     assert refused.status_code == 401
@@ -145,3 +156,30 @@ def test_revoked_token_loses_access_but_not_the_repertoire(
     assert client.get(BLACK, headers=_auth(tokens["stephane"])).status_code == 401
     fresh = registry.issue_token(games_dir, "stephane", label="autre poste")
     assert client.get(BLACK, headers=_auth(fresh)).text == CHAPTER
+
+
+def test_review_queue_and_a_step(client: TestClient, tokens: dict) -> None:
+    auth = _auth(tokens["stephane"])
+    assert client.get(REVIEW, headers=auth).status_code == 404  # no repertoire yet
+    _put(client, tokens["stephane"], CHAPTER)
+    queue = client.get(REVIEW, headers=auth)
+    assert queue.status_code == 200 and queue.headers["cache-control"] == "no-store"
+    assert queue.json()["player"] == "stephane" and queue.json()["new"] == queue.json()["positions"]
+    start = client.post(STEP, json={"moves": [], "move": None}, headers=auth).json()
+    assert start["reply"] == {"uci": "e2e4", "san": "e4"} and start["judged"] is None
+    got = client.post(STEP, json={"moves": ["e2e4"], "move": "c6"}, headers=auth)
+    assert got.status_code == 200, got.text
+    assert got.json()["judged"]["right"] and got.json()["reply"]["san"] == "d4"
+    assert client.get(REVIEW, headers=auth).json()["waiting"] == 1
+
+
+def test_review_step_refusals_are_422(client: TestClient, tokens: dict) -> None:
+    auth = _auth(tokens["stephane"])
+    _put(client, tokens["stephane"], CHAPTER)
+    illegal = client.post(STEP, json={"moves": ["e4"], "move": "Ke7"}, headers=auth)
+    assert illegal.status_code == 422 and "illégal" in illegal.json()["detail"]
+    off = client.post(STEP, json={"moves": ["d4"], "move": "d5"}, headers=auth)
+    assert off.status_code == 422 and "sort du répertoire" in off.json()["detail"]
+    extra = client.post(STEP, json={"moves": [], "move": None, "player": "leader"}, headers=auth)
+    assert extra.status_code == 422
+    assert client.get(REVIEW, headers=auth).json()["waiting"] == 0  # nothing recorded

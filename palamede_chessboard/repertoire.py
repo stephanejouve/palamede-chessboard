@@ -119,6 +119,11 @@ def path_of(games_dir: Path, player_id: str, color: str) -> Path:
     return player_dir(games_dir, player_id) / f"{_check_color(color)}.pgn"
 
 
+def review_path(games_dir: Path, player_id: str, color: str) -> Path:
+    """Where the review of ``color`` is kept (:mod:`.repertoire_review`), next to its PGN."""
+    return player_dir(games_dir, player_id) / f"review_{_check_color(color)}.json"
+
+
 def version_of(text: str) -> str:
     """The version of a stored text : a short digest, sent as the ``ETag``."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
@@ -177,6 +182,13 @@ def _graft(target: chess.pgn.GameNode, source: chess.pgn.GameNode) -> None:
             )
         else:
             _merge_comment(child, variation.comment)
+            if (
+                variation.starting_comment
+                and variation.starting_comment not in child.starting_comment
+            ):
+                child.starting_comment = (
+                    f"{child.starting_comment} {variation.starting_comment}".strip()
+                )
             child.nags |= variation.nags
         _graft(child, variation)
 
@@ -202,9 +214,9 @@ def prepare(text: str) -> Prepared:
     merged.headers["Event"] = f"Répertoire ({len(with_moves)} chapitres)"
     merged.headers["Result"] = "*"
     for chapter in with_moves:
-        before = _count(merged)
+        before = str(merged)
         _graft(merged, chapter)
-        if _count(merged) == before:
+        if str(merged) == before:  # nothing new : no move, comment or NAG
             imported["duplicates"] += 1
         elif label := _label(chapter):  # the line is named where it ends
             _merge_comment(_end_of(merged, chapter), label)
@@ -308,4 +320,6 @@ def delete(games_dir: Path, player_id: str, color: str, *, if_match: str | None)
             raise NotFound(f"Pas de répertoire {color} pour ce joueur")
         _check_version(path, if_match)
         path.unlink()
+        # The review goes with the repertoire it was kept on.
+        review_path(games_dir, player_id, color).unlink(missing_ok=True)
         _atomic.fsync_dir(path.parent)

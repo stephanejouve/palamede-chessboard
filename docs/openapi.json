@@ -4083,7 +4083,191 @@
             }
           }
         },
-        "description": "404 si la couleur est vide. `If-Match` : la version lue (l'`ETag` de la lecture). Sans elle, 428 quand la couleur existe déjà ; périmée (autre appareil passé entre-temps), 412. ",
+        "description": "404 si la couleur est vide ; la révision de la couleur part avec. `If-Match` : la version lue (l'`ETag` de la lecture). Sans elle, 428 quand la couleur existe déjà ; périmée (autre appareil passé entre-temps), 412. ",
+        "security": [
+          {
+            "jetonJoueur": []
+          }
+        ]
+      }
+    },
+    "/api/me/repertoire/{color}/review": {
+      "get": {
+        "tags": [
+          "joueurs"
+        ],
+        "summary": "File de révision d'une couleur",
+        "operationId": "my_review_api_me_repertoire__color__review_get",
+        "parameters": [
+          {
+            "name": "color",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "white",
+                "black"
+              ],
+              "type": "string",
+              "title": "Color"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepertoireReview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, révoqué ou inconnu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Partie ou ressource introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registre, données ou moteur indisponibles côté serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Les positions où c'est au joueur de jouer, par état : `new` (jamais vues), `due` (à revoir aujourd'hui), `waiting` (prochaine échéance plus tard), `mastered` (3 réussites des jours différents, hors file). `up_to_date` : rien de dû ni de neuf. Les transpositions comptent pour une seule position. 404 sans répertoire.",
+        "security": [
+          {
+            "jetonJoueur": []
+          }
+        ]
+      }
+    },
+    "/api/me/repertoire/{color}/review/step": {
+      "post": {
+        "tags": [
+          "joueurs"
+        ],
+        "summary": "Une étape de révision",
+        "operationId": "my_review_step_api_me_repertoire__color__review_step_post",
+        "parameters": [
+          {
+            "name": "color",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "white",
+                "black"
+              ],
+              "type": "string",
+              "title": "Color"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewStep"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepertoireStep"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, révoqué ou inconnu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Jeton valide, mais pas autorisé pour cette action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Partie ou ressource introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registre, données ou moteur indisponibles côté serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Corps `{moves, move}` : `moves`, les coups joués depuis le départ (UCI ou SAN), chacun prévu par le répertoire ; `move`, le coup tenté quand c'est au joueur, `null` pour recevoir la réponse adverse. Le serveur juge (`judged` : juste ou non, coups attendus, effet sur la série), donne le coup avec lequel la ligne continue (`played`), joue la réponse adverse (`reply`, vers la position due la plus proche) et dit si la ligne est finie (`end`). Un raté revient le lendemain ; un coup illisible, illégal ou hors du chemin du répertoire est un 422 sans effet sur la révision.",
         "security": [
           {
             "jetonJoueur": []
@@ -4952,6 +5136,34 @@
         ],
         "title": "RepertoirePayload",
         "description": "Body of ``PUT /api/me/repertoire/{color}`` ; any other field is refused (422)."
+      },
+      "ReviewStep": {
+        "properties": {
+          "moves": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 400,
+            "title": "Moves"
+          },
+          "move": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Move"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ReviewStep",
+        "description": "Body of ``POST /api/me/repertoire/{color}/review/step`` ; extra fields refused."
       },
       "SessionPayload": {
         "properties": {
@@ -6263,6 +6475,176 @@
           "version",
           "updated",
           "imported"
+        ]
+      },
+      "RepertoireReview": {
+        "type": "object",
+        "properties": {
+          "player": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "white",
+              "black"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "description": "version du répertoire révisé"
+          },
+          "positions": {
+            "type": "integer",
+            "description": "positions où c'est au joueur"
+          },
+          "new": {
+            "type": "integer"
+          },
+          "due": {
+            "type": "integer"
+          },
+          "waiting": {
+            "type": "integer"
+          },
+          "mastered": {
+            "type": "integer"
+          },
+          "up_to_date": {
+            "type": "boolean"
+          },
+          "next_due": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        },
+        "required": [
+          "player",
+          "color",
+          "version",
+          "positions",
+          "new",
+          "due",
+          "waiting",
+          "mastered",
+          "up_to_date",
+          "next_due"
+        ]
+      },
+      "RepertoireStep": {
+        "type": "object",
+        "properties": {
+          "judged": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "right": {
+                    "type": "boolean"
+                  },
+                  "expected": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "en SAN"
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "counted",
+                      "same_day",
+                      "mastered",
+                      "reset"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "new",
+                      "due",
+                      "waiting",
+                      "mastered"
+                    ]
+                  },
+                  "streak": {
+                    "type": "integer"
+                  },
+                  "needed": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "right",
+                  "expected",
+                  "outcome",
+                  "status",
+                  "streak",
+                  "needed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "played": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "uci": {
+                    "type": "string"
+                  },
+                  "san": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uci",
+                  "san"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "uci": {
+                    "type": "string"
+                  },
+                  "san": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uci",
+                  "san"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "end": {
+            "type": "boolean",
+            "description": "plus rien à demander sur cette ligne"
+          }
+        },
+        "required": [
+          "judged",
+          "played",
+          "reply",
+          "end"
         ]
       },
       "RepertoireDeleted": {
