@@ -1,5 +1,5 @@
 function draw() {
-  if (!POS[idx] || !(gameId() || IMPORT_ID)) return;
+  if (!POS[idx] || !(gameId() || IMPORT_ID || REVIEW)) return;
   if (window.__cgSetFen) {
     // At-current-ply chessground update: only enable drag&drop when
     // viewing the latest position (idx === POS.length - 1). Historic
@@ -13,8 +13,9 @@ function draw() {
     const turn = fen.split(' ')[1] === 'w' ? 'white' : 'black';
     // The move that led here, this game's own (#337).
     const last = POS[idx].from && POS[idx].to ? [POS[idx].from, POS[idx].to] : undefined;
-    // A training (#376) : the player's side only, on the position to answer.
-    const playable = DRILL ? drillPlayable() && DRILL.side : atLive;
+    // A training (#376) or a review (#373) : the player's side only, on the
+    // position to answer.
+    const playable = REVIEW ? reviewPlayable() && REVIEW.color : (DRILL ? drillPlayable() && DRILL.side : atLive);
     window.__cgSetFen(fen, playable ? turn : null, playable, last);
   }
 }
@@ -44,7 +45,7 @@ function list() {
     const b = document.createElement('button');
     b.className = 'mv' + (k === idx ? ' act' : '');
     b.textContent = POS[k].san;
-    b.onclick = () => { if (DRILL) return; idx = k; userPinned = (k !== POS.length-1); draw(); list(); upd(); pollEngine(); };
+    b.onclick = () => { if (DRILL || REVIEW) return; idx = k; userPinned = (k !== POS.length-1); draw(); list(); upd(); pollEngine(); };
     m.appendChild(b);
   }
   const act = m.querySelector('.mv.act');

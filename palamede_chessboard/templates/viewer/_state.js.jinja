@@ -9,6 +9,8 @@ const roleSelect = document.getElementById('role');
 let IMPORT_ID = (params.get('import') || '').trim();
 // A training on a passage of that game (#376, step 3), see _drill.js.
 let DRILL = null;
+// A review of the player's repertoire (#373, step 3c), see _repertoire.js.
+let REVIEW = null;
 let CURRENT_GAME = IMPORT_ID ? '' : (params.get('game') || '').trim();
 gameIdInput.value = CURRENT_GAME;
 roleSelect.value = params.get('viewer') || 'spectator';

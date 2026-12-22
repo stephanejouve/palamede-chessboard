@@ -51,7 +51,7 @@ def test_a_drop_in_a_training_never_goes_to_a_game_route() -> None:
 
 def test_only_the_player_s_side_moves_and_only_on_the_position_to_answer() -> None:
     draw = _body(_js("_render.js.jinja"), "draw")
-    assert "const playable = DRILL ? drillPlayable() && DRILL.side : atLive;" in draw
+    assert "(DRILL ? drillPlayable() && DRILL.side : atLive)" in draw
     assert "return !!DRILL && !DRILL.done && !DRILL.busy && idx === DRILL.ply;" in _body(
         DRILL_JS, "drillPlayable"
     )
@@ -62,7 +62,7 @@ def test_only_the_player_s_side_moves_and_only_on_the_position_to_answer() -> No
 def test_a_training_hides_what_comes_next_and_holds_the_board() -> None:
     render = _js("_render.js.jinja")
     assert "const lastShown = DRILL ? idx : POS.length - 1;" in _body(render, "list")
-    assert "b.onclick = () => { if (DRILL) return;" in _body(render, "list")
+    assert "b.onclick = () => { if (DRILL || REVIEW) return;" in _body(render, "list")
     assert "if (POS.length === 0 || DRILL) return;" in _body(render, "g")
 
 

@@ -21,6 +21,7 @@ MARKERS = {
     "_coach.js": "async function loadCoach(again)",
     "_imports.js": "async function loadImports()",
     "_drill.js": "async function drillStep(uci)",
+    "_repertoire.js": "function startReview(color)",
     "_board.js": "import { Chessground }",
 }
 

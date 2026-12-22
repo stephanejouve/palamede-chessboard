@@ -84,6 +84,7 @@ function selectGame(id) {
   gameIdInput.value = id || gameId();
   if (!id || id === gameId()) return;
   IMPORT_ID = '';  // a game of the server : the imported one is left (#376)
+  leaveReview();  // and a review of the repertoire (#373)
   resetDrill();
   CURRENT_GAME = id;
   gameIdInput.value = id;
