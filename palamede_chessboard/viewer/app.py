@@ -22,6 +22,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response
 from fastapi.templating import Jinja2Templates
 
+from palamede_chessboard import __version__
 from palamede_chessboard.chessboard_engine import DEFAULT_DEPTH
 from palamede_chessboard.viewer.models import (
     CHESSGROUND_DIR,
@@ -131,7 +132,8 @@ def build_app() -> FastAPI:
     favicon (a knight on a two-tone square, ``templates/viewer/favicon.svg``)
     and the static scripts and styles of the page (#59).
     """
-    app = FastAPI(title="Chess ChessBoard Viewer", version="2.0-phase-c")
+    # The served /openapi.json says the release, as docs/openapi.json does.
+    app = FastAPI(title="Chess ChessBoard Viewer", version=__version__)
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     assets, asset_files = _render_assets(templates)
 

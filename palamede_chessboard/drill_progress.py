@@ -94,6 +94,22 @@ def _updating(games_dir: Path, player_id: str, game_id: str) -> Iterator[dict[st
         _atomic.write_json(path, {"passages": passages}, mode=FILE_MODE)
 
 
+def _blank(passage: Passage) -> dict:
+    """A passage never trained : no attempt, no series."""
+    return {
+        "side": passage.side,
+        "start": passage.start,
+        "end": passage.end,
+        "streak": 0,
+        "streak_day": None,
+        "mastered_on": None,
+        "attempts": 0,
+        "successes": 0,
+        "last": None,
+        "attempt": None,
+    }
+
+
 def _record(passages: dict[str, dict], passage: Passage) -> dict:
     """The passage's record, created empty ; :class:`TooManyPassages` past the cap."""
     record = passages.get(passage.key)
@@ -103,18 +119,7 @@ def _record(passages: dict[str, dict], passage: Passage) -> dict:
                 f"Trop de passages suivis sur cette partie ({MAX_PASSAGES}) : "
                 "reprenez un passage déjà travaillé"
             )
-        record = {
-            "side": passage.side,
-            "start": passage.start,
-            "end": passage.end,
-            "streak": 0,
-            "streak_day": None,
-            "mastered_on": None,
-            "attempts": 0,
-            "successes": 0,
-            "last": None,
-            "attempt": None,
-        }
+        record = _blank(passage)
         passages[passage.key] = record
     return record
 
@@ -166,7 +171,9 @@ def finish(
     (no attempt opened : nothing counted).
     """
     with _updating(games_dir, player_id, game_id) as passages:
-        record = _record(passages, passage)
+        record = passages.get(passage.key)
+        if record is None:  # never begun here : nothing to count, nothing to store
+            return {**view(_blank(passage)), "outcome": "untracked"}
         attempt = record["attempt"]
         record["attempt"] = None
         if attempt is None:

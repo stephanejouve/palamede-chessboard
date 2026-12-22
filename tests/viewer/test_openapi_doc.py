@@ -71,3 +71,11 @@ def test_release_please_bumps_the_document_version() -> None:
     config = json.loads((root / ".release-please-config.json").read_text(encoding="utf-8"))
     extra = config["packages"]["."]["extra-files"]
     assert {"type": "json", "path": "docs/openapi.json", "jsonpath": "$.info.version"} in extra
+
+
+def test_the_served_document_says_the_release(client) -> None:
+    """/openapi.json served by the viewer carries __version__, not a frozen label
+    (it said « 2.0-phase-c » until 0.37.0 : a smoke could not tell the release)."""
+    from palamede_chessboard import __version__
+
+    assert client.get("/openapi.json").json()["info"]["version"] == __version__
