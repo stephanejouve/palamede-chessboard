@@ -1,4 +1,5 @@
-"""Per-player repertoire storage (#373, step 1) : validation, versions, files."""
+"""Per-player repertoire storage (#373, step 1 ; chapters merged, step 3a) : validation,
+versions, files."""
 
 from __future__ import annotations
 
@@ -37,12 +38,11 @@ def test_overview_is_null_per_absent_colour(tmp_path: Path) -> None:
     [
         ("", "Aucune partie"),
         ("1. e4 e5 2. Ke3 *", "illisible"),
-        ("1. e4 *\n\n1. d4 *\n", "plusieurs parties"),
         ('[FEN "8/8/8/8/8/8/8/K6k w - - 0 1"]\n[SetUp "1"]\n\n1. Kb1 *', "position initiale"),
         ('[Event "vide"]\n\n*', "aucun coup"),
         ("1. e4 " + "{" + "x" * repertoire.MAX_BYTES + "} *", "trop long"),
     ],
-    ids=["vide", "coup-illegal", "deux-parties", "fen", "sans-coup", "trop-long"],
+    ids=["vide", "coup-illegal", "fen", "sans-coup", "trop-long"],
 )
 def test_invalid_pgn_is_refused_and_nothing_written(tmp_path: Path, text: str, said: str) -> None:
     with pytest.raises(repertoire.RepertoireError, match=said):
@@ -107,3 +107,107 @@ def test_files_are_private(tmp_path: Path) -> None:
 def test_player_id_is_normalised(tmp_path: Path) -> None:
     repertoire.write(tmp_path, "Stephane", "black", CHAPTER, if_match=None)
     assert repertoire.read(tmp_path, "stephane", "black") == CHAPTER
+
+
+# A Lichess study export : an introduction without moves, two lines sharing
+# their start, and a chapter already contained in another.
+STUDY = """[Event "Caro-Kann: Introduction"]
+[Result "*"]
+
+{ Bienvenue } *
+
+[Event "Caro-Kann: Echange"]
+[ECO "B13"]
+[Opening "Caro-Kann Defense: Exchange Variation"]
+[Result "*"]
+
+1. e4 c6 2. d4 d5 3. exd5 { forcé } cxd5 4. Bd3 Nc6 *
+
+[Event "Caro-Kann: Avance"]
+[ECO "B12"]
+[Opening "Caro-Kann Defense: Advance Variation"]
+[Result "*"]
+
+1. e4 c6 2. d4 d5 3. e5 Bf5 4. Nf3 ( 4. Nc3 e6 ) 4... e6 *
+
+[Event "Caro-Kann: Echange court"]
+[Result "*"]
+
+1. e4 c6 2. d4 d5 3. exd5 { symétrie } cxd5 *
+"""
+
+
+def test_a_study_is_merged_into_one_tree(tmp_path: Path) -> None:
+    summary = repertoire.write(tmp_path, "stephane", "black", STUDY, if_match=None)
+    assert summary.imported == {"chapters": 4, "empty": 1, "duplicates": 1}
+    assert (summary.lines, summary.positions) == (3, 14)
+    stored = repertoire.read(tmp_path, "stephane", "black")
+    game = repertoire.parse(stored)  # one standard game : opens anywhere
+    assert game.headers["Event"] == "Répertoire (3 chapitres)"
+    assert [v.move.uci() for v in game.next().next().next().next().variations] == ["e4d5", "e4e5"]
+    # Each line is named where it ends ; a comment met twice is kept once,
+    # two different ones on the same move are both kept.
+    assert "4. Bd3 Nc6 { B13 Caro-Kann Defense: Exchange Variation }" in stored
+    assert "4... e6 { B12 Caro-Kann Defense: Advance Variation }" in stored
+    assert "{ forcé symétrie }" in stored
+    assert "Bienvenue" not in stored
+
+
+def test_a_merged_tree_written_again_is_the_same_version(tmp_path: Path) -> None:
+    first = repertoire.write(tmp_path, "stephane", "black", STUDY, if_match=None)
+    stored = repertoire.read(tmp_path, "stephane", "black")
+    again = repertoire.write(tmp_path, "stephane", "black", stored, if_match=first.version)
+    assert again.version == first.version
+    assert again.imported == {"chapters": 1, "empty": 0, "duplicates": 0}
+
+
+def test_nags_of_a_move_met_twice_are_kept(tmp_path: Path) -> None:
+    text = "1. e4 c6 2. d4 d5 $1 *\n\n1. e4 c6 2. d4 d5 $14 3. e5 *\n"
+    repertoire.write(tmp_path, "stephane", "black", text, if_match=None)
+    stored = repertoire.read(tmp_path, "stephane", "black")
+    assert "d5 $1 $14 3. e5" in stored
+
+
+def test_a_single_game_is_stored_as_sent(tmp_path: Path) -> None:
+    summary = repertoire.write(tmp_path, "stephane", "black", CHAPTER, if_match=None)
+    assert summary.imported == {"chapters": 1, "empty": 0, "duplicates": 0}
+    assert repertoire.overview(tmp_path, "stephane")["black"].keys() == {
+        "color",
+        "lines",
+        "positions",
+        "version",
+        "updated",
+    }  # « imported » belongs to the write only
+
+
+@pytest.mark.parametrize(
+    ("bad", "said"),
+    [
+        ('[Event "S: Panov"]\n\n1. e4 c6 2. c4 d5 3. Ke3 *', "illisible (chapitre 2 « S: Panov »)"),
+        (
+            '[Event "S: Finale"]\n[FEN "8/8/8/8/8/8/8/K6k w - - 0 1"]\n[SetUp "1"]\n\n1. Kb1 *',
+            "position initiale (pas d'en-tête FEN) (chapitre 2 « S: Finale »)",
+        ),
+        ("1. d4 d5 2. Ke3 *", "illisible (chapitre 2)"),
+    ],
+    ids=["coup-illegal", "fen", "sans-nom"],
+)
+def test_one_chapter_refused_refuses_the_study(tmp_path: Path, bad: str, said: str) -> None:
+    text = "1. e4 c6 *\n\n" + bad + "\n"
+    with pytest.raises(repertoire.RepertoireError) as refused:
+        repertoire.write(tmp_path, "stephane", "black", text, if_match=None)
+    assert said in str(refused.value)
+    assert not (tmp_path / repertoire.DIRNAME).exists()
+
+
+def test_chapters_all_without_moves_are_refused(tmp_path: Path) -> None:
+    with pytest.raises(repertoire.RepertoireError, match="aucun coup"):
+        repertoire.write(tmp_path, "stephane", "black", "{ a } *\n\n{ b } *\n", if_match=None)
+
+
+def test_a_merged_tree_too_long_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    text = "1. e4 e5 *\n\n1. e4 c5 *\n"
+    # The merged text carries a header the chapters had not : it is longer.
+    monkeypatch.setattr(repertoire, "MAX_BYTES", len(text))
+    with pytest.raises(repertoire.RepertoireError, match="Répertoire fusionné trop long"):
+        repertoire.write(tmp_path, "stephane", "black", text, if_match=None)

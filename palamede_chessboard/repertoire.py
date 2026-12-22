@@ -17,16 +17,22 @@ and an export opens anywhere.
 * Writes are atomic and durable (:mod:`palamede_chessboard._atomic`) under
   an exclusive lock per file. Files are ``0600`` in ``0700`` directories :
   a repertoire is nobody else's business.
-* A PGN is accepted only whole : one game, from the standard starting
-  position, at least one move, no parse error. Anything else is refused,
-  nothing is written.
+* A PGN is accepted only whole : from the standard starting position, at
+  least one move, no parse error. Anything else is refused, nothing is
+  written.
+* **Several chapters** (a Lichess study export, step 3a) are merged into one
+  tree with variations : a move already in the tree is not repeated, its
+  comments and NAGs are kept. The merged tree is stored as one standard PGN
+  game, so the export still opens anywhere. A chapter without moves (the
+  introduction of a study) is skipped ; one chapter refused refuses all.
+  A single game is stored as sent.
 """
 
 from __future__ import annotations
 
 import hashlib
 import io
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -69,15 +75,29 @@ class Summary:
     positions: int
     version: str
     updated: str
+    #: Only on a write : what the import did with the chapters sent.
+    imported: dict | None = None
 
     def to_dict(self) -> dict:
-        return {
+        shown = {
             "color": self.color,
             "lines": self.lines,
             "positions": self.positions,
             "version": self.version,
             "updated": self.updated,
         }
+        if self.imported is not None:
+            shown["imported"] = self.imported
+        return shown
+
+
+@dataclass(frozen=True)
+class Prepared:
+    """A PGN ready to store : the tree, the text written, what became of each chapter."""
+
+    game: chess.pgn.Game
+    text: str
+    imported: dict
 
 
 def _check_color(color: str) -> str:
@@ -104,23 +124,99 @@ def version_of(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
-def parse(text: str) -> chess.pgn.Game:
-    """The single game of ``text`` ; :class:`RepertoireError` for anything else."""
+def _name(game: chess.pgn.Game, number: int) -> str:
+    """How a chapter is named in a refusal : its number, and its ``Event`` if any."""
+    event = game.headers.get("Event", "?")
+    return f"chapitre {number}" + (f" « {event} »" if event not in ("", "?") else "")
+
+
+def _chapters(text: str) -> list[chess.pgn.Game]:
+    """Every game of ``text``, each checked ; :class:`RepertoireError` for any refused."""
     if len(text.encode("utf-8")) > MAX_BYTES:
         raise RepertoireError(f"PGN trop long (plus de {MAX_BYTES // 1024} Kio)")
     stream = io.StringIO(text)
-    game = chess.pgn.read_game(stream)
-    if game is None:
+    games: list[chess.pgn.Game] = []
+    while (game := chess.pgn.read_game(stream)) is not None:
+        games.append(game)
+    if not games:
         raise RepertoireError("Aucune partie PGN lisible")
-    if game.errors:
-        raise RepertoireError(f"PGN illisible : {game.errors[0]}")
-    if chess.pgn.read_game(stream) is not None:
-        raise RepertoireError("Un seul chapitre par couleur : le PGN contient plusieurs parties")
-    if game.board().fen() != chess.STARTING_FEN:
-        raise RepertoireError("Le répertoire part de la position initiale (pas d'en-tête FEN)")
-    if not game.variations:
+    several = len(games) > 1
+    for number, game in enumerate(games, start=1):
+        where = f" ({_name(game, number)})" if several else ""
+        if game.errors:
+            raise RepertoireError(f"PGN illisible{where} : {game.errors[0]}")
+        if game.board().fen() != chess.STARTING_FEN:
+            raise RepertoireError(
+                f"Le répertoire part de la position initiale (pas d'en-tête FEN){where}"
+            )
+    return games
+
+
+def _label(game: chess.pgn.Game) -> str:
+    """What names a chapter in the merged tree : ECO and opening, else its ``Event``."""
+    eco, opening = game.headers.get("ECO", ""), game.headers.get("Opening", "")
+    label = " ".join(part for part in (eco, opening) if part not in ("", "?"))
+    return label or game.headers.get("Event", "").strip(" ?")
+
+
+def _merge_comment(node: chess.pgn.GameNode, comment: str) -> None:
+    if comment and comment not in node.comment:
+        node.comment = f"{node.comment} {comment}".strip()
+
+
+def _graft(target: chess.pgn.GameNode, source: chess.pgn.GameNode) -> None:
+    """Add ``source``'s variations under ``target``, reusing the moves already there."""
+    for variation in source.variations:
+        child = next((v for v in target.variations if v.move == variation.move), None)
+        if child is None:
+            child = target.add_variation(
+                variation.move,
+                comment=variation.comment,
+                starting_comment=variation.starting_comment,
+                nags=variation.nags,
+            )
+        else:
+            _merge_comment(child, variation.comment)
+            child.nags |= variation.nags
+        _graft(child, variation)
+
+
+def _end_of(tree: chess.pgn.GameNode, chapter: chess.pgn.Game) -> chess.pgn.GameNode:
+    """The node of ``tree`` where ``chapter``'s main line ends (grafted before)."""
+    node = tree
+    for move in chapter.mainline_moves():
+        node = next(v for v in node.variations if v.move == move)
+    return node
+
+
+def prepare(text: str) -> Prepared:
+    """The tree of ``text`` and the text to store ; :class:`RepertoireError` if refused."""
+    games = _chapters(text)
+    with_moves = [g for g in games if g.variations]
+    if not with_moves:
         raise RepertoireError("Le PGN ne contient aucun coup")
-    return game
+    imported = {"chapters": len(games), "empty": len(games) - len(with_moves), "duplicates": 0}
+    if len(games) == 1:
+        return Prepared(games[0], text, imported)
+    merged = chess.pgn.Game.without_tag_roster()
+    merged.headers["Event"] = f"Répertoire ({len(with_moves)} chapitres)"
+    merged.headers["Result"] = "*"
+    for chapter in with_moves:
+        before = _count(merged)
+        _graft(merged, chapter)
+        if _count(merged) == before:
+            imported["duplicates"] += 1
+        elif label := _label(chapter):  # the line is named where it ends
+            _merge_comment(_end_of(merged, chapter), label)
+    stored = str(merged) + "\n"
+    if len(stored.encode("utf-8")) > MAX_BYTES:
+        raise RepertoireError(f"Répertoire fusionné trop long (plus de {MAX_BYTES // 1024} Kio)")
+    return Prepared(merged, stored, imported)
+
+
+def parse(text: str) -> chess.pgn.Game:
+    """The tree of ``text``, its chapters merged ; :class:`RepertoireError` if refused."""
+    return prepare(text).game
 
 
 def _count(game: chess.pgn.Game) -> tuple[int, int]:
@@ -186,15 +282,20 @@ def _check_version(path: Path, if_match: str | None) -> None:
 def write(
     games_dir: Path, player_id: str, color: str, text: str, *, if_match: str | None
 ) -> Summary:
-    """Replace (or create) the player's repertoire for ``color`` ; the new summary."""
-    game = parse(text)
+    """Replace (or create) the player's repertoire for ``color`` ; the new summary.
+
+    Several chapters are merged first (:func:`prepare`) : what is stored, and
+    versioned, is the merged tree, and ``imported`` says what became of them.
+    """
+    prepared = prepare(text)
     path = path_of(games_dir, player_id, color)
     path.parent.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
     with _atomic.locked(path):
         _check_version(path, if_match)
-        _atomic.write_text(path, text, mode=FILE_MODE)
+        _atomic.write_text(path, prepared.text, mode=FILE_MODE)
         # Under the lock : the date is the one of this write, not of a later one.
-        return _summary(path, color, text, game)
+        summary = _summary(path, color, prepared.text, prepared.game)
+    return replace(summary, imported=prepared.imported)
 
 
 def delete(games_dir: Path, player_id: str, color: str, *, if_match: str | None) -> None:

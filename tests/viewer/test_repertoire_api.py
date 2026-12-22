@@ -67,6 +67,7 @@ def test_import_then_export(client: TestClient, tokens: dict) -> None:
     assert put.status_code == 200, put.text
     body = put.json()
     assert (body["player"], body["color"], body["lines"]) == ("stephane", "black", 2)
+    assert body["imported"] == {"chapters": 1, "empty": 0, "duplicates": 0}
     got = client.get(BLACK, headers=_auth(tokens["stephane"]))
     assert got.status_code == 200
     assert got.text == CHAPTER
@@ -74,6 +75,23 @@ def test_import_then_export(client: TestClient, tokens: dict) -> None:
     assert got.headers["etag"] == put.headers["etag"] == f'"{body["version"]}"'
     overview = client.get(ALL, headers=_auth(tokens["stephane"])).json()["colors"]
     assert overview["black"]["version"] == body["version"]
+
+
+def test_a_study_is_merged_and_exported_as_one_game(client: TestClient, tokens: dict) -> None:
+    study = (
+        '[Event "S: Intro"]\n\n{ Bienvenue } *\n\n'
+        '[Event "S: Echange"]\n[ECO "B13"]\n\n1. e4 c6 2. d4 d5 3. exd5 cxd5 *\n\n'
+        '[Event "S: Avance"]\n[ECO "B12"]\n\n1. e4 c6 2. d4 d5 3. e5 Bf5 *\n'
+    )
+    put = _put(client, tokens["stephane"], study)
+    assert put.status_code == 200, put.text
+    body = put.json()
+    assert body["imported"] == {"chapters": 3, "empty": 1, "duplicates": 0}
+    assert (body["lines"], body["positions"]) == (2, 8)
+    got = client.get(BLACK, headers=_auth(tokens["stephane"]))
+    assert got.text.count("[Event ") == 1  # one game with variations
+    assert "3. exd5 ( 3. e5 Bf5 { B12 } ) 3... cxd5 { B13 } *" in got.text
+    assert got.headers["etag"] == put.headers["etag"]
 
 
 def test_replace_needs_the_etag(client: TestClient, tokens: dict) -> None:

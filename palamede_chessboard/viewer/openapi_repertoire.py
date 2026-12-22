@@ -30,8 +30,11 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
     ),
     ("put", _ONE): (
         "Importer ou remplacer une couleur",
-        "Corps `{pgn}` : une seule partie, depuis la position initiale, au moins un coup ; sinon "
-        "422 et rien n'est écrit. " + _VERSION,
+        "Corps `{pgn}` : depuis la position initiale, au moins un coup ; sinon 422 et rien "
+        "n'est écrit. Plusieurs chapitres (export d'étude Lichess) sont fusionnés en un seul "
+        "arbre à variantes, rangé comme une partie PGN ; un chapitre refusé refuse tout, un "
+        "chapitre sans coup est ignoré. `imported` dit ce qu'il est advenu des chapitres. "
+        + _VERSION,
         _TAG,
     ),
     ("delete", _ONE): (
@@ -66,6 +69,17 @@ _SUMMARY = {
     "updated": {"type": "string", "format": "date-time"},
 }
 _SUMMARY_KEYS = ["color", "lines", "positions", "version", "updated"]
+_IMPORTED = _obj(
+    {
+        "chapters": {"type": "integer", "description": "parties lues dans le PGN envoyé"},
+        "empty": {"type": "integer", "description": "chapitres sans coup, ignorés"},
+        "duplicates": {
+            "type": "integer",
+            "description": "chapitres déjà contenus dans l'arbre, sans rien ajouter",
+        },
+    },
+    ["chapters", "empty", "duplicates"],
+)
 
 SCHEMAS: dict[str, dict] = {
     "RepertoireSummary": _obj(_SUMMARY, _SUMMARY_KEYS),
@@ -83,7 +97,8 @@ SCHEMAS: dict[str, dict] = {
         ["player", "colors"],
     ),
     "RepertoireWritten": _obj(
-        {"player": {"type": "string"}, **_SUMMARY}, ["player", *_SUMMARY_KEYS]
+        {"player": {"type": "string"}, **_SUMMARY, "imported": _IMPORTED},
+        ["player", *_SUMMARY_KEYS, "imported"],
     ),
     "RepertoireDeleted": _obj(
         {"player": {"type": "string"}, "color": _COLOR, "deleted": {"type": "boolean"}},
