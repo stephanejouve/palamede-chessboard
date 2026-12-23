@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.38.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.37.0...v0.38.0) (2026-12-23)
+
+
+### Features
+
+* **repertoire:** import a multi-chapter PGN, merged into one tree ([#373](https://github.com/stephanejouve/palamede-chessboard/issues/373), step 3a) ([#389](https://github.com/stephanejouve/palamede-chessboard/issues/389)) ([1056790](https://github.com/stephanejouve/palamede-chessboard/commit/1056790ff38e08848c0c93f9880982187a83cc2e))
+* **repertoire:** spaced review of the repertoire, judged by the server ([#373](https://github.com/stephanejouve/palamede-chessboard/issues/373), step 3b) ([#391](https://github.com/stephanejouve/palamede-chessboard/issues/391)) ([13b6891](https://github.com/stephanejouve/palamede-chessboard/commit/13b68911db89ccfb630d05560d3111ee97357374))
+* **viewer:** « Mon répertoire », import and spaced review on the board ([#373](https://github.com/stephanejouve/palamede-chessboard/issues/373), step 3c) ([#392](https://github.com/stephanejouve/palamede-chessboard/issues/392)) ([29e5c5c](https://github.com/stephanejouve/palamede-chessboard/commit/29e5c5c7e83d412fb7cf293022a1a934b87da4c1))
+
 ## [0.37.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.36.0...v0.37.0) (2026-12-20)
 
 
