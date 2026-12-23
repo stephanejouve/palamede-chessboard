@@ -1,0 +1,245 @@
+// « Mon répertoire » (#373, step 3c) : the player's opening lines, one PGN per
+// colour (a Lichess study export : several chapters, merged by the server),
+// and their spaced review on the board. The server keeps everything : the
+// lines, the queue of positions to review, the verdict on each move
+// (repertoire_review.py) ; the page sends the moves of the line and the move
+// tried, and shows what comes back. The session cookie says who asks (#351).
+const repBox = document.getElementById('repertoire');
+const repBody = document.getElementById('repertoire-body');
+const repForm = document.getElementById('repertoire-form');
+const repInput = document.getElementById('repertoire-input');
+const repFile = document.getElementById('repertoire-file');
+const repColor = document.getElementById('repertoire-color');
+const repNote = document.getElementById('repertoire-note');
+const reviewBand = document.getElementById('review-band');
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const REVIEW_PAUSE_MS = 450;  // the move seen before the reply
+const REP_ENGINE = '<h3>Analyse Stockfish</h3><div class="locked">Pas d\'analyse pendant une révision : à vous de trouver le coup.</div>';
+let REPERTOIRE = { white: null, black: null };  // summaries, from the server
+let REP_QUEUES = { white: null, black: null };  // review queues
+
+function repPath(color) { return '/api/me/repertoire/' + color; }
+
+async function repFetch(method, path, body, headers) {
+  const init = { method, cache: 'no-store', headers: Object.assign({}, headers || {}) };
+  if (body) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
+  try {
+    const r = await fetch(path, init);
+    const data = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, data, detail: typeof data.detail === 'string' ? data.detail : 'refusé (HTTP ' + r.status + ')' };
+  } catch (_) {
+    return { ok: false, status: 0, data: {}, detail: 'viewer injoignable' };
+  }
+}
+
+function repSay(text, error) {
+  repNote.textContent = text;
+  repNote.classList.toggle('err', !!error);
+}
+
+function repQueueText(q) {
+  if (!q) return '';
+  if (q.up_to_date) return 'à jour' + (q.next_due ? ' · prochaine révision le ' + gselDate(q.next_due.replace(/-/g, '.')) : '');
+  return 'à revoir ' + q.due + ' · nouvelles ' + q.new + ' · maîtrisées ' + q.mastered + '/' + q.positions;
+}
+
+function repItem(color) {
+  const s = REPERTOIRE[color];
+  if (!s) return '<li class="imports-item"><span class="imports-meta">' + SIDE_NAMES[color] + ' : aucun répertoire</span></li>';
+  return '<li class="imports-item" data-color="' + color + '">'
+    + '<span class="imports-meta">' + SIDE_NAMES[color] + ' · ' + s.lines + ' ligne' + (s.lines > 1 ? 's' : '')
+    + ' · ' + escapeHtml(repQueueText(REP_QUEUES[color])) + '</span>'
+    + '<span class="imports-actions"><button type="button" data-rep="review">Réviser</button>'
+    + '<a href="' + repPath(color) + '" download>PGN</a>'
+    + '<button type="button" data-rep="delete">Supprimer</button></span></li>';
+}
+
+function renderRepertoire() {
+  repBox.hidden = !signedIn();
+  if (repBox.hidden) return;
+  repBody.innerHTML = '<ul class="imports-list">' + ['white', 'black'].map(repItem).join('') + '</ul>';
+}
+
+async function loadRepertoire() {
+  if (!signedIn()) { REPERTOIRE = { white: null, black: null }; renderRepertoire(); return; }
+  const got = await repFetch('GET', '/api/me/repertoire');
+  if (!got.ok) { repSay('Répertoire illisible : ' + got.detail + '.', true); return; }
+  REPERTOIRE = got.data.colors || { white: null, black: null };
+  for (const color of ['white', 'black']) {
+    const q = REPERTOIRE[color] ? await repFetch('GET', repPath(color) + '/review') : null;
+    REP_QUEUES[color] = q && q.ok ? q.data : null;
+  }
+  renderRepertoire();
+}
+
+// What the import did with the chapters (server's ``imported``).
+function repImportedNote(color, s) {
+  const i = s.imported || {};
+  const parts = [s.lines + ' ligne' + (s.lines > 1 ? 's' : ''), s.positions + ' coups rangés'];
+  if (i.chapters > 1) parts.push(i.chapters + ' chapitres lus');
+  if (i.empty) parts.push(i.empty + ' sans coup ignoré' + (i.empty > 1 ? 's' : ''));
+  if (i.duplicates) parts.push(i.duplicates + ' déjà présent' + (i.duplicates > 1 ? 's' : ''));
+  return 'Répertoire ' + SIDE_NAMES[color] + ' importé : ' + parts.join(', ') + '.';
+}
+
+async function repPgnText() {
+  const file = repFile.files && repFile.files[0];
+  return file ? await file.text() : repInput.value;
+}
+
+// Replacing a colour names the version read (If-Match) : another device
+// that wrote meanwhile makes it refused instead of overwritten.
+async function importRepertoire(color, pgn) {
+  const current = REPERTOIRE[color];
+  if (current && !window.confirm('Remplacer le répertoire ' + SIDE_NAMES[color]
+      + ' ? La progression des positions toujours présentes est gardée.')) return;
+  const headers = current ? { 'If-Match': '"' + current.version + '"' } : {};
+  repSay('Import en cours…', false);
+  const got = await repFetch('PUT', repPath(color), { pgn }, headers);
+  if (!got.ok) { repSay('Import refusé : ' + got.detail + '.', true); return; }
+  repInput.value = ''; repFile.value = '';
+  repSay(repImportedNote(color, got.data), false);
+  await loadRepertoire();
+}
+
+async function deleteRepertoire(color) {
+  const current = REPERTOIRE[color];
+  if (!current || !window.confirm('Supprimer le répertoire ' + SIDE_NAMES[color] + ' et sa révision ?')) return;
+  const got = await repFetch('DELETE', repPath(color), null, { 'If-Match': '"' + current.version + '"' });
+  if (!got.ok) { repSay('Suppression refusée : ' + got.detail + '.', true); return; }
+  repSay('Répertoire ' + SIDE_NAMES[color] + ' supprimé.', false);
+  if (REVIEW && REVIEW.color === color) leaveReview();
+  await loadRepertoire();
+}
+
+// -- the review on the board ---------------------------------------------------
+
+function reviewPlayable() {
+  if (!REVIEW || REVIEW.busy || REVIEW.done || idx !== POS.length - 1) return false;
+  return fenTurn(POS[idx].fen) === REVIEW.color[0];
+}
+
+// The outcome of a move for the position's series (server's ``judged``).
+const REVIEW_OUTCOMES = {
+  counted: j => 'Juste. Série ' + j.streak + '/' + j.needed + ', des jours différents.',
+  same_day: () => 'Juste (déjà comptée aujourd\'hui).',
+  mastered: j => 'Juste : position maîtrisée (' + j.needed + ' jours différents).',
+  reset: j => 'Pas ce coup : le répertoire prévoit ' + j.expected.join(' ou ') + '. À revoir demain.',
+};
+
+function reviewHtml(r) {
+  const head = '<span class="drill-title">Révision · ' + SIDE_NAMES[r.color] + ' · justes ' + r.right
+    + ' · ratés ' + r.wrong + '</span>';
+  const said = r.note ? '<span class="drill-note' + (r.error ? ' err' : '') + '">' + escapeHtml(r.note) + '</span>' : '';
+  const ask = !r.done && reviewPlayable() ? '<span class="drill-note">À vous : le coup des ' + SIDE_NAMES[r.color] + '.</span>' : '';
+  const end = r.done ? '<span class="drill-ok">Fin de la ligne.</span>' : '';
+  return head + said + ask + end
+    + '<button type="button" data-review="again">' + (r.done ? 'Ligne suivante' : 'Recommencer') + '</button>'
+    + '<button type="button" data-review="stop">Arrêter</button>';
+}
+
+function renderReview() {
+  reviewBand.hidden = !REVIEW;
+  if (REVIEW) reviewBand.innerHTML = reviewHtml(REVIEW);
+}
+
+function reviewPush(move) {
+  const before = POS[POS.length - 1].fen;
+  // The promotion piece is kept : the line is sent back in UCI (review #392).
+  POS.push({ fen: move.fen, san: move.san, color: fenTurn(before), from: move.uci.slice(0, 2), to: move.uci.slice(2, 4), promo: move.uci.slice(4) });
+  idx = POS.length - 1;
+  draw(); list(); upd(); renderReview();
+}
+
+function reviewMoves() { return POS.slice(1).map(p => p.from + p.to + (p.promo || '')); }
+
+// One step : the line's start or the player's move ; the server judges.
+async function reviewStep(uci) {
+  const r = REVIEW;
+  const moves = reviewMoves();
+  r.busy = true;
+  const got = await repFetch('POST', repPath(r.color) + '/review/step', { moves, move: uci });
+  if (REVIEW !== r) return;  // stopped or restarted meanwhile
+  r.busy = false;
+  if (!got.ok) { r.note = 'Coup refusé : ' + got.detail + '.'; r.error = true; draw(); renderReview(); return; }
+  const s = got.data;
+  if (s.judged) {
+    r[s.judged.right ? 'right' : 'wrong'] += 1;
+    r.note = REVIEW_OUTCOMES[s.judged.outcome](s.judged);
+    r.error = !s.judged.right;
+    reviewPush(s.played);
+  }
+  if (s.reply) {
+    r.busy = true;
+    await new Promise(done => setTimeout(done, REVIEW_PAUSE_MS));
+    if (REVIEW !== r) return;
+    r.busy = false;
+    reviewPush(s.reply);
+  }
+  r.done = s.end;
+  renderReview(); draw();
+}
+
+// The board leaves the game shown : a review plays from the start position.
+function startReview(color) {
+  if (IMPORT_ID) closeImport();
+  CURRENT_GAME = ''; gameIdInput.value = '';
+  CLOCK = null; COMMENTS = [];
+  clocksBox.style.display = 'none';
+  startEventStream();  // closes the previous one, opens none (no game)
+  refreshExerciseBand('');
+  REVIEW = { color, right: 0, wrong: 0, note: '', error: false, busy: false, done: false };
+  POS = [{ fen: START_FEN }]; idx = 0; lastResult = '*'; userPinned = false;
+  ORIENT = color; applyOrientation(); updateUrl();
+  document.getElementById('hdr-meta').textContent = 'Révision du répertoire · ' + SIDE_NAMES[color];
+  document.getElementById('engine').innerHTML = REP_ENGINE;
+  document.getElementById('pulse').classList.add('off');
+  document.getElementById('liveStatus').textContent = 'Révision · privée';
+  draw(); list(); upd(); renderReview();
+  reviewStep(null);
+}
+
+function leaveReview() {
+  if (!REVIEW) return;
+  REVIEW = null;
+  renderReview();
+  loadRepertoire();
+}
+
+// Called first by the board's drop hook : true when the review took the move.
+function reviewDrop(uci) {
+  if (!REVIEW) return false;
+  if (reviewPlayable()) reviewStep(uci);
+  else draw();  // not the moment : the piece goes back
+  return true;
+}
+
+repForm.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const pgn = (await repPgnText()).trim();
+  if (!pgn) { repSay('Collez un PGN ou choisissez un fichier.', true); return; }
+  importRepertoire(repColor.value, pgn);
+});
+
+repBody.addEventListener('click', ev => {
+  const button = ev.target.closest('[data-rep]');
+  const item = ev.target.closest('[data-color]');
+  if (!button || !item) return;
+  if (button.dataset.rep === 'review') startReview(item.dataset.color);
+  else deleteRepertoire(item.dataset.color);
+});
+
+reviewBand.addEventListener('click', ev => {
+  const button = ev.target.closest('[data-review]');
+  if (!button || !REVIEW) return;
+  if (button.dataset.review === 'again') startReview(REVIEW.color);
+  else { leaveReview(); closeImport(); }
+});
+
+repBox.addEventListener('toggle', () => { if (repBox.open) loadRepertoire(); });
+
+document.addEventListener('palamede-session', () => {
+  renderRepertoire();
+  if (repBox.open) loadRepertoire();
+  if (!signedIn() && REVIEW) { leaveReview(); closeImport(); }
+});

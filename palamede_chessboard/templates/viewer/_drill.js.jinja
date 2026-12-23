@@ -171,7 +171,9 @@ function pickPassage(k) {
 }
 
 // Called by the board module on a drop : true when a training took it.
+// A repertoire review (#373) takes it first.
 window.drillDrop = function(uci) {
+  if (reviewDrop(uci)) return true;
   if (!DRILL) return false;
   if (drillPlayable()) drillStep(uci);
   else draw();  // not the moment : the piece goes back

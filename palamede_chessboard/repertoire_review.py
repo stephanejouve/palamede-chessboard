@@ -260,8 +260,11 @@ def _replay(tree: Tree, moves: list[str]) -> chess.Board:
 
 
 def _move(board: chess.Board, uci: str) -> dict:
+    """``uci``, ``san`` and the ``fen`` it leads to : what a board needs to show it."""
     move = chess.Move.from_uci(uci)
-    return {"uci": uci, "san": board.san(move)}
+    after = board.copy(stack=False)
+    after.push(move)
+    return {"uci": uci, "san": board.san(move), "fen": after.fen()}
 
 
 def _reply(tree: Tree, board: chess.Board, items: dict, day: str) -> dict | None:

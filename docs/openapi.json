@@ -6601,11 +6601,16 @@
                   },
                   "san": {
                     "type": "string"
+                  },
+                  "fen": {
+                    "type": "string",
+                    "description": "la position atteinte, à afficher"
                   }
                 },
                 "required": [
                   "uci",
-                  "san"
+                  "san",
+                  "fen"
                 ]
               },
               {
@@ -6623,11 +6628,16 @@
                   },
                   "san": {
                     "type": "string"
+                  },
+                  "fen": {
+                    "type": "string",
+                    "description": "la position atteinte, à afficher"
                   }
                 },
                 "required": [
                   "uci",
-                  "san"
+                  "san",
+                  "fen"
                 ]
               },
               {

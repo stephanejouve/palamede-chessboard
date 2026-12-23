@@ -113,7 +113,14 @@ _IMPORTED = _obj(
     ["chapters", "empty", "duplicates"],
 )
 
-_MOVE = _obj({"uci": {"type": "string"}, "san": {"type": "string"}}, ["uci", "san"])
+_MOVE = _obj(
+    {
+        "uci": {"type": "string"},
+        "san": {"type": "string"},
+        "fen": {"type": "string", "description": "la position atteinte, à afficher"},
+    },
+    ["uci", "san", "fen"],
+)
 _JUDGED = _obj(
     {
         "right": {"type": "boolean"},

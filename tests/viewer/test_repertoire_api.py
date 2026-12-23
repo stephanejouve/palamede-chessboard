@@ -166,7 +166,8 @@ def test_review_queue_and_a_step(client: TestClient, tokens: dict) -> None:
     assert queue.status_code == 200 and queue.headers["cache-control"] == "no-store"
     assert queue.json()["player"] == "stephane" and queue.json()["new"] == queue.json()["positions"]
     start = client.post(STEP, json={"moves": [], "move": None}, headers=auth).json()
-    assert start["reply"] == {"uci": "e2e4", "san": "e4"} and start["judged"] is None
+    assert start["reply"]["uci"] == "e2e4" and start["judged"] is None
+    assert start["reply"]["fen"].startswith("rnbqkbnr/pppppppp/8/8/4P3/")
     got = client.post(STEP, json={"moves": ["e2e4"], "move": "c6"}, headers=auth)
     assert got.status_code == 200, got.text
     assert got.json()["judged"]["right"] and got.json()["reply"]["san"] == "d4"

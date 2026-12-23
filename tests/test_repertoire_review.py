@@ -15,6 +15,8 @@ from palamede_chessboard import repertoire_review as review
 DAY = date(2026, 12, 23)
 # Black : 1.e4 c6 2.d4 d5, then two answers to 3.exd5.
 BLACK = "1. e4 c6 2. d4 d5 3. exd5 cxd5 ( 3... Qxd5 ) *\n"
+AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+AFTER_C6 = "rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
 
 
 def _day(n: int) -> date:
@@ -39,12 +41,12 @@ def test_a_line_is_played_from_the_start(tmp_path: Path) -> None:
     assert start == {
         "judged": None,
         "played": None,
-        "reply": {"uci": "e2e4", "san": "e4"},
+        "reply": {"uci": "e2e4", "san": "e4", "fen": AFTER_E4},
         "end": False,
     }
     got = _step(tmp_path, ["e4"], "c6")  # SAN and UCI alike
     assert got["judged"]["right"] and got["judged"]["outcome"] == "counted"
-    assert got["played"] == {"uci": "c7c6", "san": "c6"}
+    assert got["played"] == {"uci": "c7c6", "san": "c6", "fen": AFTER_C6}
     assert got["reply"]["san"] == "d4" and not got["end"]
     last = _step(tmp_path, ["e2e4", "c7c6", "d2d4", "d7d5", "e4d5"], "Qxd5")
     assert last["judged"]["right"] and last["judged"]["expected"] == ["Qxd5", "cxd5"]
