@@ -94,3 +94,20 @@ def test_the_import_note_says_what_became_of_the_chapters() -> None:
     note = _body(REP_JS, "repImportedNote")
     for key in ("i.chapters", "i.empty", "i.duplicates"):
         assert key in note
+
+
+def test_adding_is_the_default_and_names_the_version_read() -> None:
+    # Step 3d : the repertoire built file after file ; « Remplacer » only when chosen.
+    add = _body(REP_JS, "addToRepertoire")
+    assert "repPath(color) + '/merge'" in add
+    assert "'If-Match': '\"' + current.version + '\"'" in add
+    assert "ev.submitter.dataset.mode === 'replace'" in REP_JS
+    assert "(replace ? importRepertoire : addToRepertoire)" in REP_JS
+
+
+def test_several_files_are_sent_together(client: TestClient) -> None:
+    page = _page_and_scripts(client)
+    assert 'id="repertoire-file" accept=".pgn,application/x-chess-pgn,text/plain" multiple' in page
+    assert 'data-mode="merge">Ajouter au répertoire</button>' in page
+    assert 'data-mode="replace">Remplacer</button>' in page
+    assert "files.map(f => f.text())" in _body(REP_JS, "repPgnText")

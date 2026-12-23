@@ -6,6 +6,7 @@ from palamede_chessboard.viewer.openapi_schemas import _obj, ref
 
 _ALL = "/api/me/repertoire"
 _ONE = "/api/me/repertoire/{color}"
+_MERGE = "/api/me/repertoire/{color}/merge"
 _REVIEW = "/api/me/repertoire/{color}/review"
 _STEP = "/api/me/repertoire/{color}/review/step"
 _TAG = "joueurs"
@@ -19,6 +20,7 @@ TOKEN_ROUTES = {
     ("get", _ONE),
     ("put", _ONE),
     ("delete", _ONE),
+    ("post", _MERGE),
     ("get", _REVIEW),
     ("post", _STEP),
 }
@@ -44,6 +46,15 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "arbre à variantes, rangé comme une partie PGN ; un chapitre refusé refuse tout, un "
         "chapitre sans coup est ignoré. `imported` dit ce qu'il est advenu des chapitres. "
         + _VERSION,
+        _TAG,
+    ),
+    ("post", _MERGE): (
+        "Ajouter à une couleur de mon répertoire",
+        "Corps `{pgn}`, un ou plusieurs chapitres : ils sont greffés sur l'arbre déjà rangé au "
+        "lieu de le remplacer, un coup déjà présent n'est pas répété. Le répertoire se construit "
+        "ainsi par morceaux ; la révision garde sa progression, tenue par position. Mêmes refus "
+        "que l'import (422, rien n'est écrit). `imported.added` : positions nouvelles. Créer la "
+        "couleur ne demande pas de version ; y ajouter, oui. " + _VERSION,
         _TAG,
     ),
     ("delete", _ONE): (
@@ -76,6 +87,7 @@ OK_SCHEMAS = {
     ("get", _ALL): "Repertoire",
     ("put", _ONE): "RepertoireWritten",
     ("delete", _ONE): "RepertoireDeleted",
+    ("post", _MERGE): "RepertoireWritten",
     ("get", _REVIEW): "RepertoireReview",
     ("post", _STEP): "RepertoireStep",
 }
@@ -86,6 +98,7 @@ EXTRA_ERRORS = {
     ("get", _ONE): ["404", "422"],
     ("put", _ONE): ["412", "422", "428"],
     ("delete", _ONE): ["404", "412", "422", "428"],
+    ("post", _MERGE): ["412", "422", "428"],
     ("get", _REVIEW): ["404", "422"],
     ("post", _STEP): ["404", "422"],
 }
@@ -108,6 +121,10 @@ _IMPORTED = _obj(
         "duplicates": {
             "type": "integer",
             "description": "chapitres déjà contenus dans l'arbre, sans rien ajouter",
+        },
+        "added": {
+            "type": "integer",
+            "description": "ajout (POST …/merge) seulement : positions nouvelles dans l'arbre",
         },
     },
     ["chapters", "empty", "duplicates"],

@@ -4091,6 +4091,134 @@
         ]
       }
     },
+    "/api/me/repertoire/{color}/merge": {
+      "post": {
+        "tags": [
+          "joueurs"
+        ],
+        "summary": "Ajouter à une couleur de mon répertoire",
+        "operationId": "merge_my_repertoire_api_me_repertoire__color__merge_post",
+        "parameters": [
+          {
+            "name": "color",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "white",
+                "black"
+              ],
+              "type": "string",
+              "title": "Color"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepertoirePayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepertoireWritten"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, révoqué ou inconnu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Jeton valide, mais pas autorisé pour cette action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version périmée : la ressource a changé depuis la lecture (If-Match)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Version requise : renvoyer l'ETag de la lecture en If-Match",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registre, données ou moteur indisponibles côté serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Corps `{pgn}`, un ou plusieurs chapitres : ils sont greffés sur l'arbre déjà rangé au lieu de le remplacer, un coup déjà présent n'est pas répété. Le répertoire se construit ainsi par morceaux ; la révision garde sa progression, tenue par position. Mêmes refus que l'import (422, rien n'est écrit). `imported.added` : positions nouvelles. Créer la couleur ne demande pas de version ; y ajouter, oui. `If-Match` : la version lue (l'`ETag` de la lecture). Sans elle, 428 quand la couleur existe déjà ; périmée (autre appareil passé entre-temps), 412. ",
+        "security": [
+          {
+            "jetonJoueur": []
+          }
+        ]
+      }
+    },
     "/api/me/repertoire/{color}/review": {
       "get": {
         "tags": [
@@ -6458,6 +6586,10 @@
               "duplicates": {
                 "type": "integer",
                 "description": "chapitres déjà contenus dans l'arbre, sans rien ajouter"
+              },
+              "added": {
+                "type": "integer",
+                "description": "ajout (POST …/merge) seulement : positions nouvelles dans l'arbre"
               }
             },
             "required": [

@@ -9,6 +9,9 @@
   412 when it changed meanwhile). An invalid PGN is a 422, nothing written.
   Several chapters (a study export) are merged into one tree (step 3a) ;
   ``imported`` in the answer says how many, empty or already there.
+* ``POST /api/me/repertoire/{color}/merge`` — body ``{pgn}`` : adds its
+  chapters to the stored tree instead of replacing it (step 3d) ; creating
+  needs no version, adding to it names the version read (``If-Match``).
 * ``DELETE /api/me/repertoire/{color}`` — with ``If-Match`` too ; the review
   of the colour goes with it.
 * ``GET /api/me/repertoire/{color}/review`` — the review queue (step 3b) :
@@ -121,6 +124,25 @@ def build_repertoire_router() -> APIRouter:
         except repertoire.RepertoireError as exc:
             raise _refused(exc) from exc
         log.info("repertoire : %s wrote %s (%d lines)", who, color, summary.lines)
+        response.headers["ETag"] = _etag(summary.version)
+        return {"player": who, **summary.to_dict()}
+
+    @router.post("/api/me/repertoire/{color}/merge")
+    def merge_my_repertoire(
+        color: Color,
+        payload: RepertoirePayload,
+        request: Request,
+        response: Response,
+        if_match: str | None = Header(default=None),
+    ) -> dict:
+        who = player_of_token(request)["player"]
+        try:
+            summary = repertoire.merge(
+                _games_dir(), who, color, payload.pgn, if_match=_version(if_match)
+            )
+        except repertoire.RepertoireError as exc:
+            raise _refused(exc) from exc
+        log.info("repertoire : %s added to %s (%d lines)", who, color, summary.lines)
         response.headers["ETag"] = _etag(summary.version)
         return {"player": who, **summary.to_dict()}
 
