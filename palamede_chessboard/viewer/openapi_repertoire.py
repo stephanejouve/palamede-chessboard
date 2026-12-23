@@ -6,13 +6,22 @@ from palamede_chessboard.viewer.openapi_schemas import _obj, ref
 
 _ALL = "/api/me/repertoire"
 _ONE = "/api/me/repertoire/{color}"
+_REVIEW = "/api/me/repertoire/{color}/review"
+_STEP = "/api/me/repertoire/{color}/review/step"
 _TAG = "joueurs"
 _VERSION = (
     "`If-Match` : la version lue (l'`ETag` de la lecture). Sans elle, 428 quand la couleur "
     "existe déjà ; périmée (autre appareil passé entre-temps), 412. "
 )
 
-TOKEN_ROUTES = {("get", _ALL), ("get", _ONE), ("put", _ONE), ("delete", _ONE)}
+TOKEN_ROUTES = {
+    ("get", _ALL),
+    ("get", _ONE),
+    ("put", _ONE),
+    ("delete", _ONE),
+    ("get", _REVIEW),
+    ("post", _STEP),
+}
 
 #: (summary, description, tag)
 DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
@@ -39,7 +48,26 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
     ),
     ("delete", _ONE): (
         "Supprimer une couleur de mon répertoire",
-        "404 si la couleur est vide. " + _VERSION,
+        "404 si la couleur est vide ; la révision de la couleur part avec. " + _VERSION,
+        _TAG,
+    ),
+    ("get", _REVIEW): (
+        "File de révision d'une couleur",
+        "Les positions où c'est au joueur de jouer, par état : `new` (jamais vues), `due` "
+        "(à revoir aujourd'hui), `waiting` (prochaine échéance plus tard), `mastered` (3 "
+        "réussites des jours différents, hors file). `up_to_date` : rien de dû ni de neuf. "
+        "Les transpositions comptent pour une seule position. 404 sans répertoire.",
+        _TAG,
+    ),
+    ("post", _STEP): (
+        "Une étape de révision",
+        "Corps `{moves, move}` : `moves`, les coups joués depuis le départ (UCI ou SAN), chacun "
+        "prévu par le répertoire ; `move`, le coup tenté quand c'est au joueur, `null` pour "
+        "recevoir la réponse adverse. Le serveur juge (`judged` : juste ou non, coups attendus, "
+        "effet sur la série), donne le coup avec lequel la ligne continue (`played`), joue la "
+        "réponse adverse (`reply`, vers la position due la plus proche) et dit si la ligne est "
+        "finie (`end`). Un raté revient le lendemain ; un coup illisible, illégal ou hors du "
+        "chemin du répertoire est un 422 sans effet sur la révision.",
         _TAG,
     ),
 }
@@ -48,6 +76,8 @@ OK_SCHEMAS = {
     ("get", _ALL): "Repertoire",
     ("put", _ONE): "RepertoireWritten",
     ("delete", _ONE): "RepertoireDeleted",
+    ("get", _REVIEW): "RepertoireReview",
+    ("post", _STEP): "RepertoireStep",
 }
 
 MEDIA_TYPES = {("get", _ONE): ("application/x-chess-pgn", {"type": "string"})}
@@ -56,9 +86,11 @@ EXTRA_ERRORS = {
     ("get", _ONE): ["404", "422"],
     ("put", _ONE): ["412", "422", "428"],
     ("delete", _ONE): ["404", "412", "422", "428"],
+    ("get", _REVIEW): ["404", "422"],
+    ("post", _STEP): ["404", "422"],
 }
 
-NO_403 = {("get", _ALL), ("get", _ONE)}
+NO_403 = {("get", _ALL), ("get", _ONE), ("get", _REVIEW)}
 
 _COLOR = {"type": "string", "enum": ["white", "black"]}
 _SUMMARY = {
@@ -81,6 +113,19 @@ _IMPORTED = _obj(
     ["chapters", "empty", "duplicates"],
 )
 
+_MOVE = _obj({"uci": {"type": "string"}, "san": {"type": "string"}}, ["uci", "san"])
+_JUDGED = _obj(
+    {
+        "right": {"type": "boolean"},
+        "expected": {"type": "array", "items": {"type": "string"}, "description": "en SAN"},
+        "outcome": {"type": "string", "enum": ["counted", "same_day", "mastered", "reset"]},
+        "status": {"type": "string", "enum": ["new", "due", "waiting", "mastered"]},
+        "streak": {"type": "integer"},
+        "needed": {"type": "integer"},
+    },
+    ["right", "expected", "outcome", "status", "streak", "needed"],
+)
+
 SCHEMAS: dict[str, dict] = {
     "RepertoireSummary": _obj(_SUMMARY, _SUMMARY_KEYS),
     "Repertoire": _obj(
@@ -99,6 +144,38 @@ SCHEMAS: dict[str, dict] = {
     "RepertoireWritten": _obj(
         {"player": {"type": "string"}, **_SUMMARY, "imported": _IMPORTED},
         ["player", *_SUMMARY_KEYS, "imported"],
+    ),
+    "RepertoireReview": _obj(
+        {
+            "player": {"type": "string"},
+            "color": _COLOR,
+            "version": {"type": "string", "description": "version du répertoire révisé"},
+            "positions": {"type": "integer", "description": "positions où c'est au joueur"},
+            **{k: {"type": "integer"} for k in ("new", "due", "waiting", "mastered")},
+            "up_to_date": {"type": "boolean"},
+            "next_due": {"type": ["string", "null"], "format": "date"},
+        },
+        [
+            "player",
+            "color",
+            "version",
+            "positions",
+            "new",
+            "due",
+            "waiting",
+            "mastered",
+            "up_to_date",
+            "next_due",
+        ],
+    ),
+    "RepertoireStep": _obj(
+        {
+            "judged": {"anyOf": [_JUDGED, {"type": "null"}]},
+            "played": {"anyOf": [_MOVE, {"type": "null"}]},
+            "reply": {"anyOf": [_MOVE, {"type": "null"}]},
+            "end": {"type": "boolean", "description": "plus rien à demander sur cette ligne"},
+        },
+        ["judged", "played", "reply", "end"],
     ),
     "RepertoireDeleted": _obj(
         {"player": {"type": "string"}, "color": _COLOR, "deleted": {"type": "boolean"}},

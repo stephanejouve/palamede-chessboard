@@ -9,7 +9,14 @@
   412 when it changed meanwhile). An invalid PGN is a 422, nothing written.
   Several chapters (a study export) are merged into one tree (step 3a) ;
   ``imported`` in the answer says how many, empty or already there.
-* ``DELETE /api/me/repertoire/{color}`` — with ``If-Match`` too.
+* ``DELETE /api/me/repertoire/{color}`` — with ``If-Match`` too ; the review
+  of the colour goes with it.
+* ``GET /api/me/repertoire/{color}/review`` — the review queue (step 3b) :
+  positions new, due, waiting, mastered.
+* ``POST /api/me/repertoire/{color}/review/step`` — body ``{moves, move}`` :
+  the server replays ``moves``, judges ``move`` and plays the opponent's
+  reply (:mod:`palamede_chessboard.repertoire_review`). A move unreadable,
+  illegal or off the repertoire's path is a 422 and counts for nothing.
 
 The owner is the token's player (account classes : ``api``, ``browser``,
 ``device``), never a name from the request ; a player reaches only their
@@ -26,7 +33,7 @@ from fastapi import APIRouter, Header, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from palamede_chessboard import repertoire
+from palamede_chessboard import repertoire, repertoire_review
 from palamede_chessboard.viewer.models import _games_dir
 from palamede_chessboard.viewer.routers.players import player_of_token
 
@@ -42,6 +49,15 @@ class RepertoirePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     pgn: str = Field(max_length=repertoire.MAX_BYTES)
+
+
+class ReviewStep(BaseModel):
+    """Body of ``POST /api/me/repertoire/{color}/review/step`` ; extra fields refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    moves: list[str] = Field(default_factory=list, max_length=repertoire_review.MAX_PLIES)
+    move: str | None = Field(default=None, max_length=16)
 
 
 def _etag(version: str) -> str:
@@ -120,4 +136,27 @@ def build_repertoire_router() -> APIRouter:
         log.info("repertoire : %s deleted %s", who, color)
         return {"player": who, "color": color, "deleted": True}
 
+    _add_review_routes(router)
     return router
+
+
+def _add_review_routes(router: APIRouter) -> None:
+    """The review of a colour (#373, step 3b) : its queue, and one step of a line."""
+
+    @router.get("/api/me/repertoire/{color}/review")
+    def my_review(color: Color, request: Request, response: Response) -> dict:
+        who = player_of_token(request)["player"]
+        try:
+            queue = repertoire_review.overview(_games_dir(), who, color)
+        except repertoire.RepertoireError as exc:
+            raise _refused(exc) from exc
+        response.headers["Cache-Control"] = "no-store"
+        return {"player": who, **queue}
+
+    @router.post("/api/me/repertoire/{color}/review/step")
+    def my_review_step(color: Color, payload: ReviewStep, request: Request) -> dict:
+        who = player_of_token(request)["player"]
+        try:
+            return repertoire_review.step(_games_dir(), who, color, payload.moves, payload.move)
+        except repertoire.RepertoireError as exc:
+            raise _refused(exc) from exc

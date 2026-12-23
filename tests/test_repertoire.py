@@ -139,7 +139,8 @@ STUDY = """[Event "Caro-Kann: Introduction"]
 
 def test_a_study_is_merged_into_one_tree(tmp_path: Path) -> None:
     summary = repertoire.write(tmp_path, "stephane", "black", STUDY, if_match=None)
-    assert summary.imported == {"chapters": 4, "empty": 1, "duplicates": 1}
+    # The last chapter adds only a comment : not a duplicate (review #389).
+    assert summary.imported == {"chapters": 4, "empty": 1, "duplicates": 0}
     assert (summary.lines, summary.positions) == (3, 14)
     stored = repertoire.read(tmp_path, "stephane", "black")
     game = repertoire.parse(stored)  # one standard game : opens anywhere
@@ -211,3 +212,22 @@ def test_a_merged_tree_too_long_is_refused(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setattr(repertoire, "MAX_BYTES", len(text))
     with pytest.raises(repertoire.RepertoireError, match="Répertoire fusionné trop long"):
         repertoire.write(tmp_path, "stephane", "black", text, if_match=None)
+
+
+def test_a_chapter_adding_only_a_comment_is_not_a_duplicate(tmp_path: Path) -> None:
+    # Review #389 : it was counted a duplicate, and its name was not attached.
+    text = (
+        '[Event "S: Ligne"]\n\n1. e4 c6 *\n\n'
+        '[Event "S: Note"]\n[ECO "B10"]\n\n1. e4 c6 { le plan } *\n\n'
+        '[Event "S: Copie"]\n\n1. e4 c6 *\n'
+    )
+    summary = repertoire.write(tmp_path, "stephane", "black", text, if_match=None)
+    assert summary.imported == {"chapters": 3, "empty": 0, "duplicates": 1}
+    assert "c6 { S: Ligne le plan B10 }" in repertoire.read(tmp_path, "stephane", "black")
+
+
+def test_a_comment_before_a_move_met_twice_is_kept(tmp_path: Path) -> None:
+    # Review #389 : the starting comment of a move already there was lost.
+    text = "1. e4 c6 2. d4 *\n\n1. e4 c6 ( { autre idée } 1... e5 ) ( { sinon } 1... c6 ) *\n"
+    repertoire.write(tmp_path, "stephane", "black", text, if_match=None)
+    assert "autre idée" in repertoire.read(tmp_path, "stephane", "black")

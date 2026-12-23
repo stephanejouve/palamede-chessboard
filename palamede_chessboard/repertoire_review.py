@@ -1,0 +1,337 @@
+"""Spaced review of the player's opening repertoire (#373, step 3b).
+
+The repertoire (:mod:`palamede_chessboard.repertoire`) is a tree of moves ;
+the review works on **positions** :
+
+* **Compiled by position.** Every position of the tree is keyed by
+  ``board.epd()`` : placement, side to move, castling rights and an en
+  passant square only when the capture is legal. Two move orders reaching
+  the same position are the same position (a transposition), and the moves
+  the repertoire plans there are the **union** of every line's : the result
+  does not depend on the order the tree is read in.
+* **A question** is a position where the player is to move and the
+  repertoire plans at least one move ; any planned move is right.
+* **Stateless steps.** The client sends the moves played since the start
+  and, when it is the player's turn, the move tried. The server replays
+  them (each must be in the repertoire), judges the move, records the
+  verdict and plays the opponent's reply. A move that cannot be read or is
+  illegal is refused (:class:`ReviewRefused`) and counts for nothing ; a
+  legal move the repertoire does not plan is a miss.
+* **The schedule.** A miss comes back the next day ; successes push the next
+  review :data:`INTERVALS` days away ; :data:`MASTERY` successes on
+  different days master the position, which leaves the queue until it is
+  missed again. A success the day of a miss, or a second one the same day,
+  does not count. Days are the players' (:func:`drill_progress.today`).
+* **The reply** the server plays leads, among the repertoire's replies, to
+  the nearest position due, else never seen, else the first one (search by
+  position, each visited once : transpositions are not explored twice).
+* **Stored** in ``review_{color}.json`` next to the repertoire, ``0600``,
+  written atomically under a lock, with the version of the repertoire it was
+  computed on. After a new import the state is **reconciled** : positions
+  gone are dropped, new ones are never seen, the others keep their progress.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import deque
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import date, timedelta
+from functools import lru_cache
+from pathlib import Path
+
+import chess
+import chess.pgn
+
+from palamede_chessboard import _atomic, repertoire
+from palamede_chessboard.drill_progress import today
+
+MASTERY = 3
+#: Days to the next review after the 1st and the 2nd success ; the 3rd masters.
+INTERVALS = (1, 3)
+#: Moves a client may send : far beyond any opening line.
+MAX_PLIES = 400
+FILE_MODE = 0o600
+
+
+class ReviewRefused(repertoire.RepertoireError):
+    """A step that cannot be judged ; nothing is recorded. The message is for the player."""
+
+
+@dataclass(frozen=True)
+class Tree:
+    """A repertoire compiled by position : ``edges[epd][uci]`` is the position reached."""
+
+    color: str
+    version: str
+    edges: dict[str, dict[str, str]]
+
+    @property
+    def side(self) -> chess.Color:
+        return chess.WHITE if self.color == "white" else chess.BLACK
+
+    def is_mine(self, epd: str) -> bool:
+        return (epd.split(" ")[1] == "w") == (self.side == chess.WHITE)
+
+    @property
+    def questions(self) -> set[str]:
+        return {epd for epd in self.edges if self.is_mine(epd)}
+
+
+def _compile(game: chess.pgn.Game) -> dict[str, dict[str, str]]:
+    """``epd → {uci: epd}`` over the whole tree, iteratively (a line may be long)."""
+    edges: dict[str, dict[str, str]] = {}
+    stack: list[tuple[chess.pgn.GameNode, chess.Board]] = [(game, game.board())]
+    while stack:
+        node, board = stack.pop()
+        here = board.epd()
+        for child in node.variations:
+            after = board.copy(stack=False)
+            after.push(child.move)
+            edges.setdefault(here, {})[child.move.uci()] = after.epd()
+            stack.append((child, after))
+    return edges
+
+
+@lru_cache(maxsize=16)
+def _compiled(text: str) -> dict[str, dict[str, str]]:
+    return _compile(repertoire.parse(text))
+
+
+def load(games_dir: Path, player_id: str, color: str) -> Tree:
+    """The player's repertoire for ``color``, compiled ; :class:`repertoire.NotFound` if none."""
+    text = repertoire.read(games_dir, player_id, color)
+    return Tree(color, repertoire.version_of(text), _compiled(text))
+
+
+# -- state -------------------------------------------------------------------
+
+
+def state_path(games_dir: Path, player_id: str, color: str) -> Path:
+    return repertoire.review_path(games_dir, player_id, color)
+
+
+def _items(path: Path, tree: Tree) -> dict[str, dict]:
+    """The stored items still asked by ``tree`` (the reconciliation)."""
+    try:
+        stored = json.loads(path.read_text(encoding="utf-8")).get("items", {})
+    except FileNotFoundError:
+        return {}
+    asked = tree.questions
+    return {epd: item for epd, item in stored.items() if epd in asked}
+
+
+@contextmanager
+def _updating(path: Path, tree: Tree) -> Iterator[dict[str, dict]]:
+    """The reconciled items, written back with the repertoire's version."""
+    with _atomic.locked(path):
+        items = _items(path, tree)
+        yield items
+        state = {"repertoire": tree.version, "items": items}
+        _atomic.write_json(path, state, mode=FILE_MODE)
+
+
+def _blank() -> dict:
+    return {
+        "streak": 0,
+        "streak_day": None,
+        "missed_on": None,
+        "mastered_on": None,
+        "due": None,
+        "attempts": 0,
+        "misses": 0,
+        "last": None,
+    }
+
+
+def _judge(item: dict, right: bool, day: date) -> str:
+    """Record a verdict ; ``reset``, ``same_day``, ``counted`` or ``mastered``."""
+    stamp = day.isoformat()
+    item["attempts"] += 1
+    item["last"] = stamp
+    if not right:
+        item["misses"] += 1
+        tomorrow = (day + timedelta(days=1)).isoformat()
+        item.update(streak=0, streak_day=None, mastered_on=None, missed_on=stamp, due=tomorrow)
+        return "reset"
+    if stamp in (item["streak_day"], item["missed_on"]):
+        return "same_day"
+    item["streak"] += 1
+    item["streak_day"] = stamp
+    if item["streak"] >= MASTERY:
+        first = item["mastered_on"] is None
+        item.update(mastered_on=item["mastered_on"] or stamp, due=None)
+        return "mastered" if first else "counted"
+    item["due"] = (day + timedelta(days=INTERVALS[item["streak"] - 1])).isoformat()
+    return "counted"
+
+
+def _status(item: dict | None, day: str) -> str:
+    """``new``, ``due``, ``waiting`` or ``mastered``."""
+    if item is None or item["attempts"] == 0:
+        return "new"
+    if item["mastered_on"] is not None:
+        return "mastered"
+    return "due" if item["due"] <= day else "waiting"
+
+
+def overview(games_dir: Path, player_id: str, color: str, *, day: date | None = None) -> dict:
+    """The queue of ``color`` : how many positions are new, due, waiting, mastered."""
+    tree = load(games_dir, player_id, color)
+    items = _items(state_path(games_dir, player_id, color), tree)
+    stamp = (day or today()).isoformat()
+    counts = dict.fromkeys(("new", "due", "waiting", "mastered"), 0)
+    for epd in tree.questions:
+        counts[_status(items.get(epd), stamp)] += 1
+    waiting = [i["due"] for i in items.values() if _status(i, stamp) == "waiting"]
+    return {
+        "color": color,
+        "version": tree.version,
+        "positions": len(tree.questions),
+        **counts,
+        "up_to_date": counts["new"] == counts["due"] == 0,
+        "next_due": min(waiting, default=None),
+    }
+
+
+# -- choosing the way --------------------------------------------------------
+
+
+def _distance(tree: Tree, start: str, targets: set[str]) -> int | None:
+    """Plies from ``start`` to the nearest target, each position visited once."""
+    seen = {start}
+    queue = deque([(start, 0)])
+    while queue:
+        epd, depth = queue.popleft()
+        if epd in targets:
+            return depth
+        for after in tree.edges.get(epd, {}).values():
+            if after not in seen:
+                seen.add(after)
+                queue.append((after, depth + 1))
+    return None
+
+
+def _toward(tree: Tree, epd: str, moves: Iterable[str], items: dict, day: str) -> str:
+    """Among ``moves`` from ``epd``, the one nearest a due, else a new, position."""
+    choices = sorted(moves)
+    for wanted in ("due", "new"):
+        targets = {q for q in tree.questions if _status(items.get(q), day) == wanted}
+        reach = [
+            (d, uci)
+            for uci in choices
+            if (d := _distance(tree, tree.edges[epd][uci], targets)) is not None
+        ]
+        if reach:
+            return min(reach)[1]
+    return choices[0]
+
+
+# -- a step ------------------------------------------------------------------
+
+
+def _parse(board: chess.Board, text: str) -> chess.Move:
+    """A move in UCI or SAN, legal here ; :class:`ReviewRefused` otherwise."""
+    try:
+        move = chess.Move.from_uci(text)
+    except ValueError:
+        try:
+            return board.parse_san(text)
+        except ValueError as exc:
+            raise ReviewRefused(f"Coup illisible ou illégal : « {text} »") from exc
+    if move not in board.legal_moves:
+        raise ReviewRefused(f"Coup illégal ici : « {text} »")
+    return move
+
+
+def _replay(tree: Tree, moves: list[str]) -> chess.Board:
+    """The position after ``moves``, each one planned by the repertoire."""
+    if len(moves) > MAX_PLIES:
+        raise ReviewRefused(f"Trop de coups ({MAX_PLIES} au plus)")
+    board = chess.Board()
+    for text in moves:
+        move = _parse(board, text)
+        if move.uci() not in tree.edges.get(board.epd(), {}):
+            raise ReviewRefused(f"« {text} » sort du répertoire : reprenez la ligne au début")
+        board.push(move)
+    return board
+
+
+def _move(board: chess.Board, uci: str) -> dict:
+    move = chess.Move.from_uci(uci)
+    return {"uci": uci, "san": board.san(move)}
+
+
+def _reply(tree: Tree, board: chess.Board, items: dict, day: str) -> dict | None:
+    """The opponent's move, pushed on ``board`` ; ``None`` where the line ends."""
+    epd = board.epd()
+    if tree.is_mine(epd) or epd not in tree.edges:
+        return None
+    uci = _toward(tree, epd, tree.edges[epd], items, day)
+    shown = _move(board, uci)
+    board.push_uci(uci)
+    return shown
+
+
+def step(
+    games_dir: Path,
+    player_id: str,
+    color: str,
+    moves: list[str],
+    move: str | None,
+    *,
+    day: date | None = None,
+) -> dict:
+    """Judge ``move`` after ``moves`` (``None`` : only the opponent's turn to play).
+
+    The answer : ``judged`` (``None`` without a move, else ``right``, the
+    ``expected`` moves in SAN, the ``outcome`` and the position's ``status``),
+    ``played`` (the move the line goes on with : the player's if right, else
+    the planned one), ``reply`` (the opponent's, or ``None``) and ``end``
+    (nothing left to ask on this line).
+    """
+    tree = load(games_dir, player_id, color)
+    board = _replay(tree, moves)
+    when = day or today()
+    stamp = when.isoformat()
+    path = state_path(games_dir, player_id, color)
+    path.parent.mkdir(mode=repertoire.DIR_MODE, parents=True, exist_ok=True)
+    with _updating(path, tree) as items:
+        judged = played = None
+        if move is not None:
+            judged, played = _answer(tree, board, move, items, when)
+        reply = _reply(tree, board, items, stamp)
+        end = board.epd() not in tree.edges
+    return {"judged": judged, "played": played, "reply": reply, "end": end}
+
+
+def _answer(
+    tree: Tree, board: chess.Board, text: str, items: dict, when: date
+) -> tuple[dict, dict]:
+    """Judge the player's move and push the move the line goes on with."""
+    epd = board.epd()
+    if epd not in tree.edges:
+        raise ReviewRefused("Fin de la ligne : plus rien à jouer ici")
+    if not tree.is_mine(epd):
+        raise ReviewRefused("Ce n'est pas à vous de jouer : demandez la réponse adverse")
+    tried = _parse(board, text).uci()
+    planned = tree.edges[epd]
+    right = tried in planned
+    item = items.setdefault(epd, _blank())
+    outcome = _judge(item, right, when)
+    stamp = when.isoformat()
+    goes_on = tried if right else _toward(tree, epd, planned, items, stamp)
+    expected = sorted(board.san(chess.Move.from_uci(uci)) for uci in planned)
+    judged = {
+        "right": right,
+        "expected": expected,
+        "outcome": outcome,
+        "status": _status(item, stamp),
+        "streak": item["streak"],
+        "needed": MASTERY,
+    }
+    played = _move(board, goes_on)
+    board.push_uci(goes_on)
+    return judged, played
