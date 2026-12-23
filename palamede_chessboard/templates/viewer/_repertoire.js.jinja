@@ -145,7 +145,8 @@ function renderReview() {
 
 function reviewPush(move) {
   const before = POS[POS.length - 1].fen;
-  POS.push({ fen: move.fen, san: move.san, color: fenTurn(before), from: move.uci.slice(0, 2), to: move.uci.slice(2, 4) });
+  // The promotion piece is kept : the line is sent back in UCI (review #392).
+  POS.push({ fen: move.fen, san: move.san, color: fenTurn(before), from: move.uci.slice(0, 2), to: move.uci.slice(2, 4), promo: move.uci.slice(4) });
   idx = POS.length - 1;
   draw(); list(); upd(); renderReview();
 }

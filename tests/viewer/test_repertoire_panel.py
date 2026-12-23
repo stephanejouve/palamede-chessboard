@@ -78,6 +78,13 @@ def test_the_board_and_the_drop_hook_know_the_review() -> None:
     assert "let REVIEW" not in REP_JS
 
 
+def test_a_promotion_in_the_line_is_sent_back_whole() -> None:
+    # Review #392 : the piece was dropped, the next step sent « a7a8 » and the
+    # server refused it, the review stuck on « Coup refusé ».
+    assert "promo: move.uci.slice(4)" in _body(REP_JS, "reviewPush")
+    assert "p.from + p.to + (p.promo || '')" in _body(REP_JS, "reviewMoves")
+
+
 def test_another_game_or_an_import_leaves_the_review() -> None:
     assert "leaveReview();" in _body(_js("_games_list.js.jinja"), "selectGame")
     assert "leaveReview();" in _body(_js("_imports.js.jinja"), "showImport")
