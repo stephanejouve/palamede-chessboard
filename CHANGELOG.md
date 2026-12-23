@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.39.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.38.0...v0.39.0) (2026-12-23)
+
+
+### Features
+
+* **repertoire:** build the repertoire file after file ([#373](https://github.com/stephanejouve/palamede-chessboard/issues/373), step 3d) ([#393](https://github.com/stephanejouve/palamede-chessboard/issues/393)) ([a672de1](https://github.com/stephanejouve/palamede-chessboard/commit/a672de183b2ec82bb8c0af938a9358335c3650e1))
+
 ## [0.38.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.37.0...v0.38.0) (2026-12-23)
 
 
