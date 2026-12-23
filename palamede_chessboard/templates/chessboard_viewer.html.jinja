@@ -97,9 +97,10 @@
         <div id="repertoire-body"></div>
         <form class="imports-form" id="repertoire-form">
           <textarea id="repertoire-input" rows="3" placeholder="PGN de vos lignes (un export d'étude Lichess à plusieurs chapitres convient)"></textarea>
-          <input type="file" id="repertoire-file" accept=".pgn,application/x-chess-pgn,text/plain">
+          <input type="file" id="repertoire-file" accept=".pgn,application/x-chess-pgn,text/plain" multiple>
           <label>Couleur <select id="repertoire-color"><option value="white">Blancs</option><option value="black">Noirs</option></select></label>
-          <button type="submit">Importer</button>
+          <span class="repertoire-actions"><button type="submit" data-mode="merge">Ajouter au répertoire</button>
+          <button type="submit" data-mode="replace">Remplacer</button></span>
         </form>
         <div class="imports-note" id="repertoire-note" role="status"></div>
       </details>

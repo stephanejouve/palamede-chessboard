@@ -251,3 +251,14 @@ def test_the_state_is_private_and_goes_with_the_repertoire(tmp_path: Path) -> No
     assert stat.S_IMODE(path.stat().st_mode) == review.FILE_MODE
     repertoire.delete(tmp_path, "stephane", "black", if_match=version)
     assert not path.exists()
+
+
+def test_adding_to_the_repertoire_keeps_the_review_progress(tmp_path: Path) -> None:
+    # Step 3d : a file added later keeps what was learnt on the positions kept.
+    first = repertoire.merge(tmp_path, "stephane", "black", "1. e4 c6 2. d4 d5 *\n", if_match=None)
+    _step(tmp_path, ["e4"], "c6")
+    repertoire.merge(
+        tmp_path, "stephane", "black", "1. e4 c6 2. Nc3 d5 *\n", if_match=first.version
+    )
+    queue = _queue(tmp_path)
+    assert (queue["positions"], queue["waiting"], queue["new"]) == (3, 1, 2)

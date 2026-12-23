@@ -26,6 +26,8 @@ and an export opens anywhere.
   game, so the export still opens anywhere. A chapter without moves (the
   introduction of a study) is skipped ; one chapter refused refuses all.
   A single game is stored as sent.
+* **Built piece by piece** (step 3d) : :func:`merge` adds a PGN to the tree
+  already stored instead of replacing it.
 """
 
 from __future__ import annotations
@@ -201,29 +203,65 @@ def _end_of(tree: chess.pgn.GameNode, chapter: chess.pgn.Game) -> chess.pgn.Game
     return node
 
 
-def prepare(text: str) -> Prepared:
-    """The tree of ``text`` and the text to store ; :class:`RepertoireError` if refused."""
+def _with_moves(text: str) -> tuple[list[chess.pgn.Game], dict]:
+    """The chapters of ``text`` that have moves, and the start of the ``imported`` report."""
     games = _chapters(text)
     with_moves = [g for g in games if g.variations]
     if not with_moves:
         raise RepertoireError("Le PGN ne contient aucun coup")
-    imported = {"chapters": len(games), "empty": len(games) - len(with_moves), "duplicates": 0}
-    if len(games) == 1:
-        return Prepared(games[0], text, imported)
-    merged = chess.pgn.Game.without_tag_roster()
-    merged.headers["Event"] = f"Répertoire ({len(with_moves)} chapitres)"
-    merged.headers["Result"] = "*"
-    for chapter in with_moves:
-        before = str(merged)
-        _graft(merged, chapter)
-        if str(merged) == before:  # nothing new : no move, comment or NAG
+    return with_moves, {
+        "chapters": len(games),
+        "empty": len(games) - len(with_moves),
+        "duplicates": 0,
+    }
+
+
+def _graft_chapters(tree: chess.pgn.Game, chapters: list[chess.pgn.Game], imported: dict) -> None:
+    """Graft each chapter on ``tree`` ; a chapter adding nothing is a duplicate."""
+    for chapter in chapters:
+        before = str(tree)
+        _graft(tree, chapter)
+        if str(tree) == before:  # nothing new : no move, comment or NAG
             imported["duplicates"] += 1
         elif label := _label(chapter):  # the line is named where it ends
-            _merge_comment(_end_of(merged, chapter), label)
-    stored = str(merged) + "\n"
+            _merge_comment(_end_of(tree, chapter), label)
+
+
+def _stored(tree: chess.pgn.Game) -> str:
+    """The text of a merged tree ; refused past :data:`MAX_BYTES`."""
+    stored = str(tree) + "\n"
     if len(stored.encode("utf-8")) > MAX_BYTES:
         raise RepertoireError(f"Répertoire fusionné trop long (plus de {MAX_BYTES // 1024} Kio)")
-    return Prepared(merged, stored, imported)
+    return stored
+
+
+#: Headers python-chess adds to every game it reads, empty : not written back.
+_ROSTER_DEFAULTS = {"Site": "?", "Date": "????.??.??", "Round": "?", "White": "?", "Black": "?"}
+
+
+def _tidy(tree: chess.pgn.Game) -> chess.pgn.Game:
+    """``tree`` without the empty roster headers the reading added (step 3d)."""
+    for name, empty in _ROSTER_DEFAULTS.items():
+        if tree.headers.get(name) == empty:
+            del tree.headers[name]
+    return tree
+
+
+def _new_tree(chapters: int) -> chess.pgn.Game:
+    tree = chess.pgn.Game.without_tag_roster()
+    tree.headers["Event"] = f"Répertoire ({chapters} chapitres)"
+    tree.headers["Result"] = "*"
+    return tree
+
+
+def prepare(text: str) -> Prepared:
+    """The tree of ``text`` and the text to store ; :class:`RepertoireError` if refused."""
+    chapters, imported = _with_moves(text)
+    if imported["chapters"] == 1:
+        return Prepared(chapters[0], text, imported)
+    merged = _new_tree(len(chapters))
+    _graft_chapters(merged, chapters, imported)
+    return Prepared(merged, _stored(merged), imported)
 
 
 def parse(text: str) -> chess.pgn.Game:
@@ -308,6 +346,40 @@ def write(
         # Under the lock : the date is the one of this write, not of a later one.
         summary = _summary(path, color, prepared.text, prepared.game)
     return replace(summary, imported=prepared.imported)
+
+
+def merge(
+    games_dir: Path, player_id: str, color: str, text: str, *, if_match: str | None
+) -> Summary:
+    """Add the chapters of ``text`` to the player's repertoire for ``color`` (step 3d).
+
+    The repertoire is built piece by piece : each PGN is grafted on the tree
+    already stored, a move already there is not repeated. Creating the colour
+    needs no version ; adding to it names the version read, like a
+    replacement. ``imported`` says what became of the chapters, and ``added``
+    how many positions are new. The review keeps its progress : it is kept
+    by position (:mod:`.repertoire_review`).
+    """
+    chapters, imported = _with_moves(text)
+    path = path_of(games_dir, player_id, color)
+    path.parent.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
+    with _atomic.locked(path):
+        _check_version(path, if_match)
+        try:
+            current: str | None = path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            current = None
+        tree = _tidy(parse(current)) if current is not None else _new_tree(len(chapters))
+        before, unchanged = _count(tree)[1], str(tree)
+        _graft_chapters(tree, chapters, imported)
+        if current is not None and str(tree) == unchanged:
+            # Nothing new : the file and its version stay as they were.
+            summary = _summary(path, color, current, tree)
+        else:
+            stored = _stored(tree)
+            _atomic.write_text(path, stored, mode=FILE_MODE)
+            summary = _summary(path, color, stored, tree)
+    return replace(summary, imported={**imported, "added": summary.positions - before})
 
 
 def delete(games_dir: Path, player_id: str, color: str, *, if_match: str | None) -> None:

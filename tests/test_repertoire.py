@@ -231,3 +231,77 @@ def test_a_comment_before_a_move_met_twice_is_kept(tmp_path: Path) -> None:
     text = "1. e4 c6 2. d4 *\n\n1. e4 c6 ( { autre idée } 1... e5 ) ( { sinon } 1... c6 ) *\n"
     repertoire.write(tmp_path, "stephane", "black", text, if_match=None)
     assert "autre idée" in repertoire.read(tmp_path, "stephane", "black")
+
+
+# -- built piece by piece (step 3d) -------------------------------------------
+
+EXCHANGE = '[Event "Echange"]\n\n1. e4 c6 2. d4 d5 3. exd5 cxd5 4. Bd3 Nc6 *\n'
+ADVANCE = '[Event "Avance"]\n[ECO "B12"]\n\n1. e4 c6 2. d4 d5 3. e5 Bf5 *\n'
+
+
+def test_the_repertoire_is_built_file_after_file(tmp_path: Path) -> None:
+    first = repertoire.merge(tmp_path, "stephane", "black", EXCHANGE, if_match=None)
+    assert (first.lines, first.positions) == (1, 8)
+    assert first.imported == {"chapters": 1, "empty": 0, "duplicates": 0, "added": 8}
+    second = repertoire.merge(tmp_path, "stephane", "black", ADVANCE, if_match=first.version)
+    assert (second.lines, second.positions) == (2, 10)
+    assert second.imported == {"chapters": 1, "empty": 0, "duplicates": 0, "added": 2}
+    stored = repertoire.read(tmp_path, "stephane", "black")
+    assert stored.count("[Event ") == 1  # still one standard game
+    assert "3. exd5 ( 3. e5 Bf5 { B12 } ) 3... cxd5 4. Bd3 Nc6" in stored
+    assert '[Site "?"]' not in stored  # the empty headers of the reading are not written
+
+
+def test_adding_to_a_single_game_stored_as_sent_keeps_it(tmp_path: Path) -> None:
+    written = repertoire.write(tmp_path, "stephane", "black", CHAPTER, if_match=None)
+    added = repertoire.merge(tmp_path, "stephane", "black", ADVANCE, if_match=written.version)
+    assert added.lines == written.lines + 1
+    stored = repertoire.read(tmp_path, "stephane", "black")
+    assert "Caro-Kann, echange" in stored and "3. e5 Bf5" in stored
+
+
+def test_adding_names_the_version_read(tmp_path: Path) -> None:
+    first = repertoire.merge(tmp_path, "stephane", "black", EXCHANGE, if_match=None)
+    with pytest.raises(repertoire.VersionRequired):
+        repertoire.merge(tmp_path, "stephane", "black", ADVANCE, if_match=None)
+    with pytest.raises(repertoire.StaleVersion):
+        repertoire.merge(tmp_path, "stephane", "black", ADVANCE, if_match="0" * 16)
+    assert repertoire.read(tmp_path, "stephane", "black").count("e5") == 0
+    assert repertoire.overview(tmp_path, "stephane")["black"]["version"] == first.version
+
+
+def test_adding_what_is_already_there_changes_nothing(tmp_path: Path) -> None:
+    first = repertoire.merge(tmp_path, "stephane", "black", EXCHANGE, if_match=None)
+    again = repertoire.merge(tmp_path, "stephane", "black", EXCHANGE, if_match=first.version)
+    assert again.imported == {"chapters": 1, "empty": 0, "duplicates": 1, "added": 0}
+    assert again.version == first.version
+
+
+def test_a_refused_addition_leaves_the_repertoire_as_it_was(tmp_path: Path) -> None:
+    first = repertoire.merge(tmp_path, "stephane", "black", EXCHANGE, if_match=None)
+    before = repertoire.read(tmp_path, "stephane", "black")
+    bad = ADVANCE + '\n[Event "S: Faux"]\n\n1. e4 c6 2. Ke3 *\n'
+    with pytest.raises(repertoire.RepertoireError, match="chapitre 2"):
+        repertoire.merge(tmp_path, "stephane", "black", bad, if_match=first.version)
+    assert repertoire.read(tmp_path, "stephane", "black") == before
+
+
+def test_an_addition_past_the_limit_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = repertoire.merge(tmp_path, "stephane", "black", EXCHANGE, if_match=None)
+    stored = repertoire.read(tmp_path, "stephane", "black")
+    monkeypatch.setattr(repertoire, "MAX_BYTES", len(stored.encode("utf-8")) + 5)
+    with pytest.raises(repertoire.RepertoireError, match="fusionné trop long"):
+        repertoire.merge(tmp_path, "stephane", "black", ADVANCE, if_match=first.version)
+    assert repertoire.read(tmp_path, "stephane", "black") == stored
+
+
+def test_adding_nothing_to_a_game_stored_as_sent_keeps_its_text(tmp_path: Path) -> None:
+    # The game kept its own layout (a line break in the moves) : written again
+    # by python-chess it would differ, and the version change for nothing.
+    written = repertoire.write(tmp_path, "stephane", "black", CHAPTER, if_match=None)
+    again = repertoire.merge(tmp_path, "stephane", "black", CHAPTER, if_match=written.version)
+    assert again.imported["added"] == 0 and again.imported["duplicates"] == 1
+    assert again.version == written.version
+    assert repertoire.read(tmp_path, "stephane", "black") == CHAPTER

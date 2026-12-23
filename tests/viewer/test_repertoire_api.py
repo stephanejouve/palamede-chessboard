@@ -19,6 +19,7 @@ ALL = "/api/me/repertoire"
 BLACK = "/api/me/repertoire/black"
 REVIEW = "/api/me/repertoire/black/review"
 STEP = "/api/me/repertoire/black/review/step"
+MERGE = "/api/me/repertoire/black/merge"
 
 
 @pytest.fixture
@@ -50,6 +51,7 @@ def _put(client: TestClient, token: str, pgn: str, if_match: str | None = None):
         ("get", BLACK),
         ("put", BLACK),
         ("delete", BLACK),
+        ("post", MERGE),
         ("get", REVIEW),
         ("post", STEP),
     ],
@@ -59,7 +61,9 @@ def test_every_route_needs_an_account_token(
 ) -> None:
     kwargs = {"json": {"pgn": CHAPTER}} if method == "put" else {}
     if method == "post":
-        kwargs = {"json": {"moves": [], "move": None}}
+        kwargs = (
+            {"json": {"pgn": CHAPTER}} if path == MERGE else {"json": {"moves": [], "move": None}}
+        )
     assert client.request(method, path, **kwargs).status_code == 401
     refused = client.request(method, path, headers=_auth(tokens["recovery"]), **kwargs)
     assert refused.status_code == 401
@@ -184,3 +188,28 @@ def test_review_step_refusals_are_422(client: TestClient, tokens: dict) -> None:
     extra = client.post(STEP, json={"moves": [], "move": None, "player": "leader"}, headers=auth)
     assert extra.status_code == 422
     assert client.get(REVIEW, headers=auth).json()["waiting"] == 0  # nothing recorded
+
+
+def test_the_repertoire_is_built_by_additions(client: TestClient, tokens: dict) -> None:
+    auth = _auth(tokens["stephane"])
+    first = client.post(MERGE, json={"pgn": CHAPTER}, headers=auth)  # creates : no version
+    assert first.status_code == 200, first.text
+    assert first.json()["imported"]["added"] == first.json()["positions"]
+    more = "1. e4 c6 2. d4 d5 3. e5 Bf5 *\n"
+    assert client.post(MERGE, json={"pgn": more}, headers=auth).status_code == 428
+    stale = client.post(MERGE, json={"pgn": more}, headers={**auth, "If-Match": '"0000"'})
+    assert stale.status_code == 412
+    added = client.post(
+        MERGE, json={"pgn": more}, headers={**auth, "If-Match": first.headers["etag"]}
+    )
+    assert added.status_code == 200, added.text
+    body = added.json()
+    assert body["imported"]["added"] == 2 and body["lines"] == first.json()["lines"] + 1
+    assert added.headers["etag"] == f'"{body["version"]}"'
+    bad = client.post(
+        MERGE,
+        json={"pgn": "1. e4 e5 2. Ke3 *"},
+        headers={**auth, "If-Match": added.headers["etag"]},
+    )
+    assert bad.status_code == 422
+    assert client.get(ALL, headers=auth).json()["colors"]["black"]["version"] == body["version"]

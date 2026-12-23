@@ -79,12 +79,31 @@ function repImportedNote(color, s) {
   if (i.chapters > 1) parts.push(i.chapters + ' chapitres lus');
   if (i.empty) parts.push(i.empty + ' sans coup ignoré' + (i.empty > 1 ? 's' : ''));
   if (i.duplicates) parts.push(i.duplicates + ' déjà présent' + (i.duplicates > 1 ? 's' : ''));
-  return 'Répertoire ' + SIDE_NAMES[color] + ' importé : ' + parts.join(', ') + '.';
+  if (i.added !== undefined) parts.unshift(i.added + ' position' + (i.added > 1 ? 's' : '') + ' ajoutée' + (i.added > 1 ? 's' : ''));
+  return 'Répertoire ' + SIDE_NAMES[color] + (i.added !== undefined ? ' complété : ' : ' importé : ') + parts.join(', ') + '.';
 }
 
+// Several files chosen at once are sent together : the server merges them.
 async function repPgnText() {
-  const file = repFile.files && repFile.files[0];
-  return file ? await file.text() : repInput.value;
+  const files = Array.from(repFile.files || []);
+  if (!files.length) return repInput.value;
+  return (await Promise.all(files.map(f => f.text()))).join('\n\n');
+}
+
+function repDone(color, got) {
+  if (!got.ok) { repSay('Import refusé : ' + got.detail + '.', true); return false; }
+  repInput.value = ''; repFile.value = '';
+  repSay(repImportedNote(color, got.data), false);
+  return true;
+}
+
+// The repertoire built piece by piece (step 3d) : the PGN is added to the
+// stored tree. Adding names the version read, like a replacement.
+async function addToRepertoire(color, pgn) {
+  const current = REPERTOIRE[color];
+  const headers = current ? { 'If-Match': '"' + current.version + '"' } : {};
+  repSay('Ajout en cours…', false);
+  if (repDone(color, await repFetch('POST', repPath(color) + '/merge', { pgn }, headers))) await loadRepertoire();
 }
 
 // Replacing a colour names the version read (If-Match) : another device
@@ -95,11 +114,7 @@ async function importRepertoire(color, pgn) {
       + ' ? La progression des positions toujours présentes est gardée.')) return;
   const headers = current ? { 'If-Match': '"' + current.version + '"' } : {};
   repSay('Import en cours…', false);
-  const got = await repFetch('PUT', repPath(color), { pgn }, headers);
-  if (!got.ok) { repSay('Import refusé : ' + got.detail + '.', true); return; }
-  repInput.value = ''; repFile.value = '';
-  repSay(repImportedNote(color, got.data), false);
-  await loadRepertoire();
+  if (repDone(color, await repFetch('PUT', repPath(color), { pgn }, headers))) await loadRepertoire();
 }
 
 async function deleteRepertoire(color) {
@@ -218,7 +233,9 @@ repForm.addEventListener('submit', async ev => {
   ev.preventDefault();
   const pgn = (await repPgnText()).trim();
   if (!pgn) { repSay('Collez un PGN ou choisissez un fichier.', true); return; }
-  importRepertoire(repColor.value, pgn);
+  // « Ajouter » by default (Enter too) ; « Remplacer » only when chosen.
+  const replace = ev.submitter && ev.submitter.dataset.mode === 'replace';
+  (replace ? importRepertoire : addToRepertoire)(repColor.value, pgn);
 });
 
 repBody.addEventListener('click', ev => {
