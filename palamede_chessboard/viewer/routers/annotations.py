@@ -16,7 +16,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from palamede_chessboard.annotations import (
+from palamede_chessboard.board_annotations import (
     MAX_SHAPES,
     clear_annotations,
     get_annotations,

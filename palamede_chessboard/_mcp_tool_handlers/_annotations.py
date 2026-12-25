@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from palamede_chessboard.annotations import clear_annotations, get_annotations, set_annotations
+from palamede_chessboard.board_annotations import (
+    clear_annotations,
+    get_annotations,
+    set_annotations,
+)
 
 
 def _payload(annotations: dict[int, list[dict]]) -> dict:
