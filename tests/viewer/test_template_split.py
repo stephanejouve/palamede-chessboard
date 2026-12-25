@@ -20,8 +20,10 @@ MARKERS = {
     "_live.js": "function startEventStream()",
     "_coach.js": "async function loadCoach(again)",
     "_imports.js": "async function loadImports()",
-    "_drill.js": "async function drillStep(uci)",
+    "_drill.js": "async function drillStep(uci, settle",
     "_repertoire.js": "function startReview(color)",
+    "_play.js": "async function playGameMove(uci)",
+    "_chessconnect.js": "window.chessconnectAdapter = {",
     "_board.js": "import { Chessground }",
 }
 

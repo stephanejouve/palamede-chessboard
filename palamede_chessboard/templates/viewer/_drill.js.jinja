@@ -121,36 +121,45 @@ function drillPost(d, uci) {
 }
 
 // One step : the passage's start (uci null) or the player's move.
-async function drillStep(uci) {
+// ``settle`` gets the move's verdict (#396) : ``{ok: true}`` once the move is
+// shown, else ``{ok: false, message}`` and the position stays as it was.
+async function drillStep(uci, settle = () => {}) {
   const d = DRILL;
   d.busy = true;
   const got = await drillPost(d, uci);
-  if (DRILL !== d) return;  // stopped or restarted meanwhile
+  if (DRILL !== d) { settle(EXERCISE_STOPPED); return; }  // stopped or restarted meanwhile
   d.busy = false;
-  if (!got.ok) { DRILL = null; DRILL_NOTE = 'Entraînement refusé : ' + got.detail + '.'; drillShow(d.ply); return; }
+  if (!got.ok) {
+    DRILL = null; DRILL_NOTE = 'Entraînement refusé : ' + got.detail + '.'; drillShow(d.ply);
+    settle({ ok: false, message: DRILL_NOTE });
+    return;
+  }
   const r = got.data;
   if (r.correct === false) {
     d.mistakes += 1;
     d.note = 'Pas ce coup : la partie a joué ' + r.expected.san + '. Jouez-le pour continuer.';
     drillShow(d.ply);
+    settle({ ok: false, message: d.note });  // refused : the eBoard guides the piece back
     return;
   }
   d.note = '';
   if (r.reply) {
     d.busy = true;
-    drillShow(r.reply.ply);
+    drillShow(r.reply.ply);  // the position after the player's move : it is played
+    settle({ ok: true });
     await new Promise(done => setTimeout(done, DRILL_PAUSE_MS));
     if (DRILL !== d) return;
     d.busy = false;
   }
   d.ply = r.ply; d.done = r.done; d.progress = r.progress || null;
   drillShow(d.ply);
+  settle({ ok: true });  // no reply : the move is the last shown (a second call is ignored)
 }
 
 function startDrill() {
   if (DRILL_END <= DRILL_START) { DRILL_NOTE = 'Choisissez une fin après le début.'; renderDrill(); return; }
   DRILL_NOTE = '';
-  DRILL = { side: DRILL_SIDE, start: DRILL_START, end: DRILL_END, ply: DRILL_START, mistakes: 0, note: '', done: false, busy: false };
+  DRILL = { side: DRILL_SIDE, start: DRILL_START, end: DRILL_END, ply: DRILL_START, mistakes: 0, note: '', done: false, busy: false, run: ++EXERCISE_RUN };
   ORIENT = DRILL.side; applyOrientation(); updateUrl();
   drillShow(DRILL.start);
   drillStep(null);
