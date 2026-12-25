@@ -17,9 +17,17 @@ function draw() {
     // position to answer.
     const playable = REVIEW ? reviewPlayable() && REVIEW.color : (DRILL ? drillPlayable() && DRILL.side : atLive);
     window.__cgSetFen(fen, playable ? turn : null, playable, last);
-    // A study's arrows often show the next move : none while it is asked (#395).
-    if (window.__cgSetShapes) window.__cgSetShapes(DRILL || REVIEW ? [] : POS[idx].shapes);
+    if (window.__cgSetShapes) window.__cgSetShapes(boardShapes());
   }
+}
+
+// The shapes of the position shown (#395) : the PGN's own ([%cal], [%csl]),
+// then those a coach drew on a server game (PR 2). None while a move is
+// asked (training, review) : a study's arrow often shows the move expected.
+function boardShapes() {
+  if (DRILL || REVIEW) return [];
+  const drawn = gameId() ? (ANNOTATIONS[idx] || []) : [];
+  return (POS[idx].shapes || []).concat(drawn);
 }
 
 // Side to move ('w' / 'b') and full-move number, read from a FEN.

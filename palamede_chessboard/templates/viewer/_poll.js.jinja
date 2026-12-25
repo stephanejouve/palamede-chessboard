@@ -8,7 +8,7 @@ function updateUrl() {
 }
 
 function resetAndPoll() {
-  POS = []; idx = 0; COMMENTS = []; CLOCK = null;
+  POS = []; idx = 0; COMMENTS = []; ANNOTATIONS = {}; CLOCK = null;
   // chessground: reset to empty position if the ground is up.
   if (window.__cgSetFen) window.__cgSetFen(null, null, false);
   pollPositions(); pollClock(); pollEngine(); pollComments();
@@ -191,6 +191,23 @@ function renderEngine(data) {
     + '<div class="eval-bar"><div class="indicator" style="left:' + evalPct(a.score_cp, a.mate) + '%"></div></div>'
     + '<div class="eval-line"><span class="eval-cp">' + evalText(a.score_cp, a.mate) + '</span> · best : <span class="eval-best">' + escapeHtml(best) + '</span></div>'
     + (pv ? '<div class="eval-pv">PV : ' + escapeHtml(pv) + '</div>' : '');
+}
+
+// The coach's shapes (#395, PR 2) : read like the commentary ; the board is
+// redrawn only when they changed, so a poll never makes it flicker.
+async function pollAnnotations() {
+  const game = gameId();
+  if (!game) return;
+  try {
+    const r = await fetch('/api/annotations?game_id=' + encodeURIComponent(game), { cache: 'no-store' });
+    if (!r.ok) return;
+    const data = await r.json();
+    if (gameId() !== game) return;  // another game opened meanwhile
+    const next = data.annotations || {};
+    if (JSON.stringify(next) === JSON.stringify(ANNOTATIONS)) return;
+    ANNOTATIONS = next;
+    draw();
+  } catch(e) { /* silent */ }
 }
 
 async function pollComments() {

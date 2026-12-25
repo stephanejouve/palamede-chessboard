@@ -47,6 +47,8 @@ def resolve_games_dir() -> Path:
 #: palamede#14).
 GAMES_DIR = resolve_games_dir()
 COMMENTARY_DIR_NAME = "commentary"
+#: Shapes drawn on the board by a coach (#395), one JSON file per game.
+ANNOTATIONS_DIR_NAME = "annotations"
 #: No leading dot (#46) : rules out ``.`` / ``..`` and hidden names that
 #: would collide with the data dir's own dotfiles (``.player_prefs.json``).
 GAME_ID_PATTERN = re.compile(r"^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,63}$")
@@ -89,3 +91,7 @@ def _pgn_path(games_dir: Path, game_id: str) -> Path:
 
 def _commentary_path(games_dir: Path, game_id: str) -> Path:
     return games_dir / COMMENTARY_DIR_NAME / f"{game_id}.jsonl"
+
+
+def _annotations_path(games_dir: Path, game_id: str) -> Path:
+    return games_dir / ANNOTATIONS_DIR_NAME / f"{game_id}.json"

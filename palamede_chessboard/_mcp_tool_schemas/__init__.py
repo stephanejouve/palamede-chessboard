@@ -12,11 +12,18 @@ from __future__ import annotations
 
 from mcp.types import Tool
 
-from palamede_chessboard._mcp_tool_schemas import _analysis, _games, _moves, _players
+from palamede_chessboard._mcp_tool_schemas import (
+    _analysis,
+    _annotations,
+    _games,
+    _moves,
+    _players,
+)
 
 TOOL_SCHEMAS: list[Tool] = [
     *_games.SCHEMAS,
     *_moves.SCHEMAS,
     *_analysis.SCHEMAS,
     *_players.SCHEMAS,
+    *_annotations.SCHEMAS,
 ]

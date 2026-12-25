@@ -1,10 +1,12 @@
 {
   "routes": [
+    "DELETE /api/annotations",
     "DELETE /api/me/imports/{game_id}",
     "DELETE /api/me/repertoire/{color}",
     "DELETE /api/me/tokens/{token_id}",
     "GET /",
     "GET /api/admin/players",
+    "GET /api/annotations",
     "GET /api/board.svg",
     "GET /api/clock",
     "GET /api/coach/exercises",
@@ -34,6 +36,7 @@
     "POST /api/admin/players/{player_id}/disable",
     "POST /api/admin/players/{player_id}/enable",
     "POST /api/admin/players/{player_id}/tokens/{token_id}/revoke",
+    "POST /api/annotations",
     "POST /api/coach/exercises/{exercise_id}/answer",
     "POST /api/coach/exercises/{exercise_id}/start",
     "POST /api/commentary",
@@ -653,6 +656,95 @@
         ]
       },
       "http": "GET /api/games/{game_id}/seat"
+    },
+    {
+      "name": "chess_set_board_annotations",
+      "description": "Draw arrows and coloured squares on one position of a game, for the viewer, outside the PGN (coaching). Replaces the shapes of that ply ; an empty list removes them.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "game_id": {
+            "type": "string"
+          },
+          "ply": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "shapes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "orig": {
+                  "type": "string",
+                  "description": "square (a1 … h8) ; alone : a coloured square"
+                },
+                "dest": {
+                  "type": "string",
+                  "description": "arrow head (a1 … h8) ; absent for a square"
+                },
+                "brush": {
+                  "type": "string",
+                  "enum": [
+                    "green",
+                    "red",
+                    "yellow",
+                    "blue"
+                  ]
+                }
+              },
+              "required": [
+                "orig",
+                "brush"
+              ]
+            },
+            "maxItems": 64
+          }
+        },
+        "required": [
+          "game_id",
+          "ply",
+          "shapes"
+        ]
+      },
+      "http": "POST /api/annotations"
+    },
+    {
+      "name": "chess_clear_board_annotations",
+      "description": "Erase the shapes drawn on one ply of a game, or on all of them.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "game_id": {
+            "type": "string"
+          },
+          "ply": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "absent : every ply"
+          }
+        },
+        "required": [
+          "game_id"
+        ]
+      },
+      "http": "DELETE /api/annotations"
+    },
+    {
+      "name": "chess_get_board_annotations",
+      "description": "The shapes drawn on a game, by ply.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "game_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "game_id"
+        ]
+      },
+      "http": "GET /api/annotations"
     }
   ],
   "routes_without_tool": {
