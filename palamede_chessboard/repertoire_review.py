@@ -80,14 +80,25 @@ class Tree:
         return {epd for epd in self.edges if self.is_mine(epd)}
 
 
-def _compile(game: chess.pgn.Game) -> dict[str, dict[str, str]]:
-    """``epd → {uci: epd}`` over the whole tree, iteratively (a line may be long)."""
+#: NAGs of a move to avoid : « ? », « ?? », « ?! ». « !? » stays a move to play.
+BAD_NAGS = frozenset({chess.pgn.NAG_MISTAKE, chess.pgn.NAG_BLUNDER, chess.pgn.NAG_DUBIOUS_MOVE})
+
+
+def _compile(game: chess.pgn.Game, side: chess.Color) -> dict[str, dict[str, str]]:
+    """``epd → {uci: epd}`` over the whole tree, iteratively (a line may be long).
+
+    A move of ``side`` marked as a mistake (:data:`BAD_NAGS`) is never a move
+    to play, and its sequel is not reviewed (step 3e) : a study often shows
+    the trap in its main line and the right answer in a variation.
+    """
     edges: dict[str, dict[str, str]] = {}
     stack: list[tuple[chess.pgn.GameNode, chess.Board]] = [(game, game.board())]
     while stack:
         node, board = stack.pop()
         here = board.epd()
         for child in node.variations:
+            if board.turn == side and child.nags & BAD_NAGS:
+                continue
             after = board.copy(stack=False)
             after.push(child.move)
             edges.setdefault(here, {})[child.move.uci()] = after.epd()
@@ -96,14 +107,14 @@ def _compile(game: chess.pgn.Game) -> dict[str, dict[str, str]]:
 
 
 @lru_cache(maxsize=16)
-def _compiled(text: str) -> dict[str, dict[str, str]]:
-    return _compile(repertoire.parse(text))
+def _compiled(text: str, color: str) -> dict[str, dict[str, str]]:
+    return _compile(repertoire.parse(text), chess.WHITE if color == "white" else chess.BLACK)
 
 
 def load(games_dir: Path, player_id: str, color: str) -> Tree:
     """The player's repertoire for ``color``, compiled ; :class:`repertoire.NotFound` if none."""
     text = repertoire.read(games_dir, player_id, color)
-    return Tree(color, repertoire.version_of(text), _compiled(text))
+    return Tree(color, repertoire.version_of(text), _compiled(text, color))
 
 
 # -- state -------------------------------------------------------------------

@@ -41,11 +41,14 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
     ),
     ("put", _ONE): (
         "Importer ou remplacer une couleur",
-        "Corps `{pgn}` : depuis la position initiale, au moins un coup ; sinon 422 et rien "
-        "n'est écrit. Plusieurs chapitres (export d'étude Lichess) sont fusionnés en un seul "
-        "arbre à variantes, rangé comme une partie PGN ; un chapitre refusé refuse tout, un "
-        "chapitre sans coup est ignoré. `imported` dit ce qu'il est advenu des chapitres. "
-        + _VERSION,
+        "Corps `{pgn, max_ply?}` : au moins un coup ; sinon 422 et rien n'est écrit. Plusieurs "
+        "chapitres (export d'étude Lichess) sont fusionnés en un seul arbre à variantes, rangé "
+        "comme une partie PGN ; un chapitre refusé (illisible, variante non classique) refuse "
+        "tout, un chapitre sans coup est ignoré même avec une FEN. Un chapitre partant d'une FEN "
+        "est greffé sur la position qu'elle nomme ; s'il n'en rejoint aucune, il est ignoré et "
+        "nommé dans `imported.unattached`. Les coups au-delà de `max_ply` demi-coups (30 par "
+        "défaut) sont coupés (`imported.truncated`) ; les balises `[%clk]`, `[%eval]`, `[%emt]` "
+        "sont retirées des commentaires, flèches et cases gardées. " + _VERSION,
         _TAG,
     ),
     ("post", _MERGE): (
@@ -128,8 +131,17 @@ _IMPORTED = _obj(
             "type": "integer",
             "description": "ajout (POST …/merge) seulement : positions nouvelles dans l'arbre",
         },
+        "truncated": {
+            "type": "integer",
+            "description": "demi-coups coupés au-delà de `max_ply` (parties modèles d'une étude)",
+        },
+        "unattached": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "chapitres partant d'une FEN qui ne rejoint aucune position, ignorés",
+        },
     },
-    ["chapters", "empty", "duplicates"],
+    ["chapters", "empty", "duplicates", "truncated", "unattached"],
 )
 
 _MOVE = _obj(

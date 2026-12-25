@@ -140,7 +140,13 @@ STUDY = """[Event "Caro-Kann: Introduction"]
 def test_a_study_is_merged_into_one_tree(tmp_path: Path) -> None:
     summary = repertoire.write(tmp_path, "stephane", "black", STUDY, if_match=None)
     # The last chapter adds only a comment : not a duplicate (review #389).
-    assert summary.imported == {"chapters": 4, "empty": 1, "duplicates": 0}
+    assert summary.imported == {
+        "chapters": 4,
+        "empty": 1,
+        "duplicates": 0,
+        "truncated": 0,
+        "unattached": [],
+    }
     assert (summary.lines, summary.positions) == (3, 14)
     stored = repertoire.read(tmp_path, "stephane", "black")
     game = repertoire.parse(stored)  # one standard game : opens anywhere
@@ -159,7 +165,13 @@ def test_a_merged_tree_written_again_is_the_same_version(tmp_path: Path) -> None
     stored = repertoire.read(tmp_path, "stephane", "black")
     again = repertoire.write(tmp_path, "stephane", "black", stored, if_match=first.version)
     assert again.version == first.version
-    assert again.imported == {"chapters": 1, "empty": 0, "duplicates": 0}
+    assert again.imported == {
+        "chapters": 1,
+        "empty": 0,
+        "duplicates": 0,
+        "truncated": 0,
+        "unattached": [],
+    }
 
 
 def test_nags_of_a_move_met_twice_are_kept(tmp_path: Path) -> None:
@@ -171,7 +183,13 @@ def test_nags_of_a_move_met_twice_are_kept(tmp_path: Path) -> None:
 
 def test_a_single_game_is_stored_as_sent(tmp_path: Path) -> None:
     summary = repertoire.write(tmp_path, "stephane", "black", CHAPTER, if_match=None)
-    assert summary.imported == {"chapters": 1, "empty": 0, "duplicates": 0}
+    assert summary.imported == {
+        "chapters": 1,
+        "empty": 0,
+        "duplicates": 0,
+        "truncated": 0,
+        "unattached": [],
+    }
     assert repertoire.overview(tmp_path, "stephane")["black"].keys() == {
         "color",
         "lines",
@@ -186,12 +204,12 @@ def test_a_single_game_is_stored_as_sent(tmp_path: Path) -> None:
     [
         ('[Event "S: Panov"]\n\n1. e4 c6 2. c4 d5 3. Ke3 *', "illisible (chapitre 2 « S: Panov »)"),
         (
-            '[Event "S: Finale"]\n[FEN "8/8/8/8/8/8/8/K6k w - - 0 1"]\n[SetUp "1"]\n\n1. Kb1 *',
-            "position initiale (pas d'en-tête FEN) (chapitre 2 « S: Finale »)",
+            '[Event "S: Zh"]\n[Variant "Crazyhouse"]\n\n1. e4 e5 *',
+            "Variante non prise en charge (chapitre 2 « S: Zh »)",
         ),
         ("1. d4 d5 2. Ke3 *", "illisible (chapitre 2)"),
     ],
-    ids=["coup-illegal", "fen", "sans-nom"],
+    ids=["coup-illegal", "variante", "sans-nom"],
 )
 def test_one_chapter_refused_refuses_the_study(tmp_path: Path, bad: str, said: str) -> None:
     text = "1. e4 c6 *\n\n" + bad + "\n"
@@ -222,7 +240,13 @@ def test_a_chapter_adding_only_a_comment_is_not_a_duplicate(tmp_path: Path) -> N
         '[Event "S: Copie"]\n\n1. e4 c6 *\n'
     )
     summary = repertoire.write(tmp_path, "stephane", "black", text, if_match=None)
-    assert summary.imported == {"chapters": 3, "empty": 0, "duplicates": 1}
+    assert summary.imported == {
+        "chapters": 3,
+        "empty": 0,
+        "duplicates": 1,
+        "truncated": 0,
+        "unattached": [],
+    }
     assert "c6 { S: Ligne le plan B10 }" in repertoire.read(tmp_path, "stephane", "black")
 
 
@@ -242,10 +266,24 @@ ADVANCE = '[Event "Avance"]\n[ECO "B12"]\n\n1. e4 c6 2. d4 d5 3. e5 Bf5 *\n'
 def test_the_repertoire_is_built_file_after_file(tmp_path: Path) -> None:
     first = repertoire.merge(tmp_path, "stephane", "black", EXCHANGE, if_match=None)
     assert (first.lines, first.positions) == (1, 8)
-    assert first.imported == {"chapters": 1, "empty": 0, "duplicates": 0, "added": 8}
+    assert first.imported == {
+        "chapters": 1,
+        "empty": 0,
+        "duplicates": 0,
+        "truncated": 0,
+        "unattached": [],
+        "added": 8,
+    }
     second = repertoire.merge(tmp_path, "stephane", "black", ADVANCE, if_match=first.version)
     assert (second.lines, second.positions) == (2, 10)
-    assert second.imported == {"chapters": 1, "empty": 0, "duplicates": 0, "added": 2}
+    assert second.imported == {
+        "chapters": 1,
+        "empty": 0,
+        "duplicates": 0,
+        "truncated": 0,
+        "unattached": [],
+        "added": 2,
+    }
     stored = repertoire.read(tmp_path, "stephane", "black")
     assert stored.count("[Event ") == 1  # still one standard game
     assert "3. exd5 ( 3. e5 Bf5 { B12 } ) 3... cxd5 4. Bd3 Nc6" in stored
@@ -273,7 +311,14 @@ def test_adding_names_the_version_read(tmp_path: Path) -> None:
 def test_adding_what_is_already_there_changes_nothing(tmp_path: Path) -> None:
     first = repertoire.merge(tmp_path, "stephane", "black", EXCHANGE, if_match=None)
     again = repertoire.merge(tmp_path, "stephane", "black", EXCHANGE, if_match=first.version)
-    assert again.imported == {"chapters": 1, "empty": 0, "duplicates": 1, "added": 0}
+    assert again.imported == {
+        "chapters": 1,
+        "empty": 0,
+        "duplicates": 1,
+        "truncated": 0,
+        "unattached": [],
+        "added": 0,
+    }
     assert again.version == first.version
 
 

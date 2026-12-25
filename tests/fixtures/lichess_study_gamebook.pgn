@@ -1,0 +1,51 @@
+[Event "Etude test: Introduction"]
+[ChapterMode "gamebook"]
+[Orientation "black"]
+[FEN "rnbqkbnr/pp2pppp/2p5/3p4/3PP3/8/PPP2PPP/RNBQKBNR w KQkq - 0 3"]
+[SetUp "1"]
+[Variant "From Position"]
+[Result "*"]
+
+{ Sommaire de l'etude : avance, piege, partie modele. } *
+
+[Event "Etude test: Suite de l'avance"]
+[ChapterMode "gamebook"]
+[Orientation "black"]
+[FEN "rn1qkbnr/pp2pppp/2p5/3pPb2/3P4/8/PPP2PPP/RNBQKBNR w KQkq - 1 4"]
+[SetUp "1"]
+[Variant "From Position"]
+[Result "*"]
+
+4. c3 { Plan solide. } { [%csl Gc3][%cal Ge7e6] } { [%clk 0:05:00] } 4... e6 *
+
+[Event "Etude test: Avance"]
+[ChapterMode "gamebook"]
+[Orientation "black"]
+[ECO "B12"]
+[Result "*"]
+
+1. e4 c6 2. d4 d5 3. e5 { Le fou sort avant e6. } { [%csl Re5][%cal Gc8f5] } 3... Bf5 4. Nf3 e6 *
+
+[Event "Etude test: Piege a eviter"]
+[ChapterMode "gamebook"]
+[Orientation "black"]
+[Result "*"]
+
+1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Qd5?? { La dame se fait chasser. } ( 4... Bf5 ) ( 4... Nd7 $5 ) 5. Nc3 *
+
+[Event "Etude test: Partie modele"]
+[ChapterMode "normal"]
+[Orientation "black"]
+[Result "*"]
+
+1. e4 { [%clk 0:05:00] } 1... c6 { [%clk 0:05:00] } 2. d4 { [%clk 0:05:00] } 2... d5 { [%clk 0:05:00] } 3. e5 { [%clk 0:05:00] } 3... Bf5 { [%clk 0:05:00] } 4. Nf3 { [%clk 0:05:00] } 4... e6 { [%clk 0:05:00] } 5. Be2 { [%clk 0:05:00] } 5... c5 { [%clk 0:05:00] } 6. O-O { [%clk 0:05:00] } 6... Nc6 { [%clk 0:05:00] } 7. c3 { [%clk 0:05:00] } 7... Qb6 { [%clk 0:05:00] } 8. Na3 { [%clk 0:05:00] } 8... a5 { [%clk 0:05:00] } 9. Nb1 { [%clk 0:05:00] } 9... Ra7 { [%clk 0:05:00] } 10. a3 { [%clk 0:05:00] } 10... Ra6 { [%clk 0:05:00] } 11. Nbd2 { [%clk 0:04:00] } 11... a4 { [%clk 0:04:00] } 12. Rb1 { [%clk 0:04:00] } 12... Ra8 { [%clk 0:04:00] } 13. Ra1 { [%clk 0:04:00] } 13... Ra6 { [%clk 0:04:00] } 14. b3 { [%clk 0:04:00] } 14... axb3 { [%clk 0:04:00] } 15. Rb1 { [%clk 0:04:00] } 15... Ra5 { [%clk 0:04:00] } 16. a4 { [%clk 0:04:00] } 16... Ra6 { [%clk 0:04:00] } 17. Rb2 { [%clk 0:04:00] } 17... Rxa4 { [%clk 0:04:00] } 18. Rb1 { [%clk 0:04:00] } 18... Ra3 { [%clk 0:04:00] } 19. Ra1 { [%clk 0:04:00] } 19... Ra2 { [%clk 0:04:00] } 20. Ba3 { [%clk 0:04:00] } 20... Rxa1 { [%clk 0:04:00] } 21. Bb4 { [%clk 0:03:00] } 21... Ra4 { [%clk 0:03:00] } 22. Ba3 { [%clk 0:03:00] } 22... Ra5 { [%clk 0:03:00] } *
+
+[Event "Etude test: Finale"]
+[ChapterMode "gamebook"]
+[Orientation "black"]
+[FEN "8/8/4k3/8/8/4K3/4P3/8 w - - 0 1"]
+[SetUp "1"]
+[Variant "From Position"]
+[Result "*"]
+
+1. Kd4 Kd6 2. e4 *

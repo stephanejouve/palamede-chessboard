@@ -30,6 +30,7 @@ as the future MCP tools, which wait for the strict mode (#268).
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Literal
 
 from fastapi import APIRouter, Header, HTTPException, Request, Response
@@ -52,6 +53,8 @@ class RepertoirePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     pgn: str = Field(max_length=repertoire.MAX_BYTES)
+    #: Plies kept from the start of the game (step 3e) ; the default keeps an opening.
+    max_ply: int = Field(default=repertoire.MAX_PLY, ge=1, le=repertoire.MAX_PLY_LIMIT)
 
 
 class ReviewStep(BaseModel):
@@ -82,6 +85,32 @@ def _refused(exc: repertoire.RepertoireError) -> HTTPException:
     if isinstance(exc, repertoire.StaleVersion):
         return HTTPException(412, str(exc))
     return HTTPException(422, str(exc))
+
+
+def _stored_by(
+    store: Callable[..., repertoire.Summary],
+    color: str,
+    payload: RepertoirePayload,
+    request: Request,
+    response: Response,
+    if_match: str | None,
+) -> dict:
+    """Write the payload with ``store`` (replace or add, step 3d) ; the new summary."""
+    who = player_of_token(request)["player"]
+    try:
+        summary = store(
+            _games_dir(),
+            who,
+            color,
+            payload.pgn,
+            if_match=_version(if_match),
+            max_ply=payload.max_ply,
+        )
+    except repertoire.RepertoireError as exc:
+        raise _refused(exc) from exc
+    log.info("repertoire : %s wrote %s (%d lines)", who, color, summary.lines)
+    response.headers["ETag"] = _etag(summary.version)
+    return {"player": who, **summary.to_dict()}
 
 
 def build_repertoire_router() -> APIRouter:
@@ -116,16 +145,7 @@ def build_repertoire_router() -> APIRouter:
         response: Response,
         if_match: str | None = Header(default=None),
     ) -> dict:
-        who = player_of_token(request)["player"]
-        try:
-            summary = repertoire.write(
-                _games_dir(), who, color, payload.pgn, if_match=_version(if_match)
-            )
-        except repertoire.RepertoireError as exc:
-            raise _refused(exc) from exc
-        log.info("repertoire : %s wrote %s (%d lines)", who, color, summary.lines)
-        response.headers["ETag"] = _etag(summary.version)
-        return {"player": who, **summary.to_dict()}
+        return _stored_by(repertoire.write, color, payload, request, response, if_match)
 
     @router.post("/api/me/repertoire/{color}/merge")
     def merge_my_repertoire(
@@ -135,16 +155,7 @@ def build_repertoire_router() -> APIRouter:
         response: Response,
         if_match: str | None = Header(default=None),
     ) -> dict:
-        who = player_of_token(request)["player"]
-        try:
-            summary = repertoire.merge(
-                _games_dir(), who, color, payload.pgn, if_match=_version(if_match)
-            )
-        except repertoire.RepertoireError as exc:
-            raise _refused(exc) from exc
-        log.info("repertoire : %s added to %s (%d lines)", who, color, summary.lines)
-        response.headers["ETag"] = _etag(summary.version)
-        return {"player": who, **summary.to_dict()}
+        return _stored_by(repertoire.merge, color, payload, request, response, if_match)
 
     @router.delete("/api/me/repertoire/{color}")
     def delete_my_repertoire(

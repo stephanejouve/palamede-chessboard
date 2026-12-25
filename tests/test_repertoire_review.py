@@ -7,6 +7,7 @@ import stat
 from datetime import date, timedelta
 from pathlib import Path
 
+import chess
 import pytest
 
 from palamede_chessboard import repertoire
@@ -125,7 +126,7 @@ def test_a_transposition_is_one_position_with_the_union_of_moves(tmp_path: Path)
 def test_the_key_is_the_whole_position_not_only_the_pieces() -> None:
     # Same placement, White to move, but the kings have walked : no castling.
     text = "1. e4 e5 2. Nf3 ( 2. Ke2 Ke7 3. Ke1 Ke8 4. Nc3 ) 2... Nc6 *\n"
-    tree = review.Tree("white", "v", review._compile(repertoire.parse(text)))
+    tree = review.Tree("white", "v", review._compile(repertoire.parse(text), chess.WHITE))
     after_e5 = [epd for epd in tree.questions if epd.startswith("rnbqkbnr/pppp1ppp/")]
     assert len(after_e5) == 2  # « KQkq » and « - » apart
     planned = sorted(tuple(sorted(tree.edges[e])) for e in after_e5)
@@ -135,7 +136,9 @@ def test_the_key_is_the_whole_position_not_only_the_pieces() -> None:
 def test_the_union_does_not_depend_on_the_order_of_the_lines() -> None:
     one = "1. d4 d5 ( 1... e6 2. c4 d5 3. Nf3 ) 2. c4 e6 3. Nc3 *\n"
     other = "1. d4 e6 ( 1... d5 2. c4 e6 3. Nc3 ) 2. c4 d5 3. Nf3 *\n"
-    assert review._compile(repertoire.parse(one)) == review._compile(repertoire.parse(other))
+    assert review._compile(repertoire.parse(one), chess.WHITE) == review._compile(
+        repertoire.parse(other), chess.WHITE
+    )
 
 
 # -- a new import (Admin, point 3) --------------------------------------------

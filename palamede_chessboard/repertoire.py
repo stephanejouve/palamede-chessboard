@@ -41,13 +41,19 @@ from pathlib import Path
 import chess
 import chess.pgn
 
-from palamede_chessboard import _atomic
+from palamede_chessboard import _atomic, study_tree
 from palamede_chessboard.players import registry
 
 DIRNAME = "repertoires"
 COLORS = ("white", "black")
 #: A repertoire chapter is text : 256 KiB is thousands of lines.
 MAX_BYTES = 256 * 1024
+#: Plies kept at an import (step 3e) : an opening, not the endgame of a model game.
+MAX_PLY = 30
+#: The most a caller may ask for (``max_ply``).
+MAX_PLY_LIMIT = 200
+#: Variants a study chapter may carry : Lichess says « From Position » for a FEN start.
+STANDARD_VARIANTS = ("", "standard", "from position")
 FILE_MODE = 0o600
 DIR_MODE = 0o700
 
@@ -137,8 +143,13 @@ def _name(game: chess.pgn.Game, number: int) -> str:
     return f"chapitre {number}" + (f" « {event} »" if event not in ("", "?") else "")
 
 
-def _chapters(text: str) -> list[chess.pgn.Game]:
-    """Every game of ``text``, each checked ; :class:`RepertoireError` for any refused."""
+def _chapters(text: str) -> tuple[list[tuple[int, chess.pgn.Game]], int]:
+    """The chapters of ``text`` with moves, numbered, and how many had none.
+
+    A chapter without moves (a study's introduction or summary, even with a
+    FEN) is skipped before anything else is checked (step 3e). One chapter
+    refused (unreadable, a variant other than standard) refuses all.
+    """
     if len(text.encode("utf-8")) > MAX_BYTES:
         raise RepertoireError(f"PGN trop long (plus de {MAX_BYTES // 1024} Kio)")
     stream = io.StringIO(text)
@@ -148,15 +159,19 @@ def _chapters(text: str) -> list[chess.pgn.Game]:
     if not games:
         raise RepertoireError("Aucune partie PGN lisible")
     several = len(games) > 1
+    kept: list[tuple[int, chess.pgn.Game]] = []
     for number, game in enumerate(games, start=1):
         where = f" ({_name(game, number)})" if several else ""
         if game.errors:
             raise RepertoireError(f"PGN illisible{where} : {game.errors[0]}")
-        if game.board().fen() != chess.STARTING_FEN:
+        if not game.variations:
+            continue
+        if game.headers.get("Variant", "").strip().lower() not in STANDARD_VARIANTS:
             raise RepertoireError(
-                f"Le répertoire part de la position initiale (pas d'en-tête FEN){where}"
+                f"Variante non prise en charge{where} : échecs classiques seulement"
             )
-    return games
+        kept.append((number, game))
+    return kept, len(games) - len(kept)
 
 
 def _label(game: chess.pgn.Game) -> str:
@@ -195,36 +210,54 @@ def _graft(target: chess.pgn.GameNode, source: chess.pgn.GameNode) -> None:
         _graft(child, variation)
 
 
-def _end_of(tree: chess.pgn.GameNode, chapter: chess.pgn.Game) -> chess.pgn.GameNode:
-    """The node of ``tree`` where ``chapter``'s main line ends (grafted before)."""
-    node = tree
+def _end_of(target: chess.pgn.GameNode, chapter: chess.pgn.Game) -> chess.pgn.GameNode:
+    """The node under ``target`` where ``chapter``'s main line ends (grafted before)."""
+    node = target
     for move in chapter.mainline_moves():
         node = next(v for v in node.variations if v.move == move)
     return node
 
 
-def _with_moves(text: str) -> tuple[list[chess.pgn.Game], dict]:
-    """The chapters of ``text`` that have moves, and the start of the ``imported`` report."""
-    games = _chapters(text)
-    with_moves = [g for g in games if g.variations]
-    if not with_moves:
+def _with_moves(text: str) -> tuple[list[tuple[int, chess.pgn.Game]], dict]:
+    """The numbered chapters of ``text`` that have moves, and the start of the ``imported`` report."""
+    chapters, empty = _chapters(text)
+    if not chapters:
         raise RepertoireError("Le PGN ne contient aucun coup")
-    return with_moves, {
-        "chapters": len(games),
-        "empty": len(games) - len(with_moves),
+    return chapters, {
+        "chapters": len(chapters) + empty,
+        "empty": empty,
         "duplicates": 0,
+        "truncated": 0,
+        "unattached": [],
     }
 
 
-def _graft_chapters(tree: chess.pgn.Game, chapters: list[chess.pgn.Game], imported: dict) -> None:
-    """Graft each chapter on ``tree`` ; a chapter adding nothing is a duplicate."""
-    for chapter in chapters:
-        before = str(tree)
-        _graft(tree, chapter)
-        if str(tree) == before:  # nothing new : no move, comment or NAG
-            imported["duplicates"] += 1
-        elif label := _label(chapter):  # the line is named where it ends
-            _merge_comment(_end_of(tree, chapter), label)
+def _graft_chapters(
+    tree: chess.pgn.Game, chapters: list[tuple[int, chess.pgn.Game]], imported: dict
+) -> None:
+    """Graft each chapter on ``tree`` ; a chapter adding nothing is a duplicate.
+
+    A chapter starting from a FEN grafts on the position it names, met in the
+    tree or in a chapter grafted before ; passes go on while one more grafts.
+    The ones left (no such position) are named in ``imported["unattached"]``.
+    """
+    pending = list(chapters)
+    grafted = True
+    while pending and grafted:
+        grafted = False
+        for number, chapter in list(pending):
+            target = study_tree.target(tree, chapter)
+            if target is None:
+                continue
+            pending.remove((number, chapter))
+            grafted = True
+            before = str(tree)
+            _graft(target, chapter)
+            if str(tree) == before:  # nothing new : no move, comment or NAG
+                imported["duplicates"] += 1
+            elif label := _label(chapter):  # the line is named where it ends
+                _merge_comment(_end_of(target, chapter), label)
+    imported["unattached"] = [_name(chapter, number) for number, chapter in pending]
 
 
 def _stored(tree: chess.pgn.Game) -> str:
@@ -254,14 +287,33 @@ def _new_tree(chapters: int) -> chess.pgn.Game:
     return tree
 
 
-def prepare(text: str) -> Prepared:
-    """The tree of ``text`` and the text to store ; :class:`RepertoireError` if refused."""
+def prepare(text: str, *, max_ply: int | None = None) -> Prepared:
+    """The tree of ``text`` and the text to store ; :class:`RepertoireError` if refused.
+
+    ``max_ply`` set : an import (step 3e), the chapters are cleaned and cut
+    (:func:`.study_tree.trim`). Unset : the repertoire as stored, read again as it is.
+    A single chapter from the start, left unchanged, is stored as sent.
+    """
     chapters, imported = _with_moves(text)
-    if imported["chapters"] == 1:
-        return Prepared(chapters[0], text, imported)
+    if max_ply is not None:
+        imported["truncated"] = sum(study_tree.trim(chapter, max_ply) for _, chapter in chapters)
+    single = imported["chapters"] == 1 and chapters[0][1].board().fen() == chess.STARTING_FEN
+    if single and (max_ply is None or str(chapters[0][1]) == str(_reread(text))):
+        return Prepared(chapters[0][1], text, imported)
     merged = _new_tree(len(chapters))
     _graft_chapters(merged, chapters, imported)
+    if not merged.variations:
+        raise RepertoireError(
+            "Aucun chapitre ne part de la position initiale ni ne rejoint une position du répertoire"
+        )
     return Prepared(merged, _stored(merged), imported)
+
+
+def _reread(text: str) -> chess.pgn.Game:
+    """``text``'s first game as read, untouched : to know if cleaning changed a chapter."""
+    game = chess.pgn.read_game(io.StringIO(text))
+    assert game is not None  # _chapters has read it already
+    return game
 
 
 def parse(text: str) -> chess.pgn.Game:
@@ -330,14 +382,20 @@ def _check_version(path: Path, if_match: str | None) -> None:
 
 
 def write(
-    games_dir: Path, player_id: str, color: str, text: str, *, if_match: str | None
+    games_dir: Path,
+    player_id: str,
+    color: str,
+    text: str,
+    *,
+    if_match: str | None,
+    max_ply: int = MAX_PLY,
 ) -> Summary:
     """Replace (or create) the player's repertoire for ``color`` ; the new summary.
 
     Several chapters are merged first (:func:`prepare`) : what is stored, and
     versioned, is the merged tree, and ``imported`` says what became of them.
     """
-    prepared = prepare(text)
+    prepared = prepare(text, max_ply=max_ply)
     path = path_of(games_dir, player_id, color)
     path.parent.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
     with _atomic.locked(path):
@@ -349,7 +407,13 @@ def write(
 
 
 def merge(
-    games_dir: Path, player_id: str, color: str, text: str, *, if_match: str | None
+    games_dir: Path,
+    player_id: str,
+    color: str,
+    text: str,
+    *,
+    if_match: str | None,
+    max_ply: int = MAX_PLY,
 ) -> Summary:
     """Add the chapters of ``text`` to the player's repertoire for ``color`` (step 3d).
 
@@ -361,6 +425,7 @@ def merge(
     by position (:mod:`.repertoire_review`).
     """
     chapters, imported = _with_moves(text)
+    imported["truncated"] = sum(study_tree.trim(chapter, max_ply) for _, chapter in chapters)
     path = path_of(games_dir, player_id, color)
     path.parent.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
     with _atomic.locked(path):
