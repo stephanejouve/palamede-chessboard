@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.40.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.39.0...v0.40.0) (2026-12-25)
+
+
+### Features
+
+* **repertoire:** import a real Lichess study ([#373](https://github.com/stephanejouve/palamede-chessboard/issues/373), step 3e) ([#401](https://github.com/stephanejouve/palamede-chessboard/issues/401)) ([fd6f3f1](https://github.com/stephanejouve/palamede-chessboard/commit/fd6f3f1a25592b263400640fd25b7b67d472f788))
+* **viewer:** « réessaie » after a miss in review, for every device ([#399](https://github.com/stephanejouve/palamede-chessboard/issues/399)) ([#400](https://github.com/stephanejouve/palamede-chessboard/issues/400)) ([9ca81b9](https://github.com/stephanejouve/palamede-chessboard/commit/9ca81b9c8fe566a3858c85850f0656d8cf4fd0a6))
+* **viewer:** draw a study's arrows and coloured squares on the board ([#395](https://github.com/stephanejouve/palamede-chessboard/issues/395)) ([#398](https://github.com/stephanejouve/palamede-chessboard/issues/398)) ([9d0f9c5](https://github.com/stephanejouve/palamede-chessboard/commit/9d0f9c5cab0b40ca0aacb01e1d8c9ab10ac1f57c))
+
 ## [0.39.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.38.0...v0.39.0) (2026-12-23)
 
 
