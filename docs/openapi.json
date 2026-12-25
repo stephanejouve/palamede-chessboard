@@ -4769,7 +4769,7 @@
             }
           }
         },
-        "description": "Les positions coup par coup, sous la forme de `/api/positions`, pour la rejouer dans le viewer (#376, étape 2). Une partie importée n'est visible que de son propriétaire : pour tout autre joueur, 404 comme une partie inexistante. ",
+        "description": "Les positions coup par coup, sous la forme de `/api/positions`, pour la rejouer dans le viewer (#376, étape 2), avec pour chacune les flèches et cases colorées des commentaires du PGN (`shapes`, balises Lichess `[%cal]` et `[%csl]`, #395). Une partie importée n'est visible que de son propriétaire : pour tout autre joueur, 404 comme une partie inexistante. ",
         "security": [
           {
             "jetonJoueur": []
@@ -5699,6 +5699,13 @@
                 "type": "null"
               }
             ]
+          },
+          "shapes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Shape"
+            },
+            "description": "flèches et cases des commentaires du PGN (#395), parties importées"
           }
         },
         "required": [
@@ -5709,6 +5716,33 @@
           "color"
         ],
         "description": "Une position ; la première (demi-coup 0) n'a ni coup ni couleur."
+      },
+      "Shape": {
+        "type": "object",
+        "properties": {
+          "orig": {
+            "type": "string",
+            "description": "case de départ, ou case colorée"
+          },
+          "dest": {
+            "type": "string",
+            "description": "case d'arrivée ; absente pour une case"
+          },
+          "brush": {
+            "type": "string",
+            "enum": [
+              "green",
+              "red",
+              "yellow",
+              "blue"
+            ]
+          }
+        },
+        "required": [
+          "orig",
+          "brush"
+        ],
+        "description": "Une flèche ([%cal]) ou une case colorée ([%csl]), au format de chessground."
       },
       "PositionsResponse": {
         "type": "object",

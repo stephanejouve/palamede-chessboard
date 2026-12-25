@@ -154,6 +154,7 @@ def test_an_import_replays_in_the_viewer(client: TestClient, tokens: dict) -> No
         "from": None,
         "to": None,
         "color": None,
+        "shapes": [],  # no arrow nor square in this PGN's comments (#395)
     }
     assert [p["san"] for p in body["positions"][1:]][-1] == "Qxf7#"
     assert body["positions"][-1]["from"] == "h5" and body["positions"][-1]["to"] == "f7"
@@ -297,3 +298,30 @@ def test_deleting_the_import_forgets_its_passages(client: TestClient, tokens: di
     assert client.get(DRILLS, headers=me).status_code == 404
     _import(client, tokens["stephane"], pgn=LICHESS_PGN)
     assert client.get(DRILLS, headers=me).json()["passages"] == []
+
+
+STUDY_PGN = """[Event "Caro-Kann: Avance"]
+[Site "https://lichess.org/AbCd1234"]
+[White "Blanc"]
+[Black "Noir"]
+[Result "1-0"]
+
+{ [%csl Ge4] Le centre. } 1. e4 c6 2. d4 d5 3. e5 { [%cal Gc8f5,Ye7e6] Le fou sort avant e6. }
+3... Bf5 ( 3... c5 { [%cal Rd4c5] } ) 4. Nf3 e6 1-0
+"""
+
+
+def test_an_import_s_arrows_and_squares_come_with_its_positions(
+    client: TestClient, tokens: dict
+) -> None:
+    # #395 : the [%cal] / [%csl] tags of the PGN's comments, per ply, for chessground.
+    assert _import(client, tokens["stephane"], pgn=STUDY_PGN).status_code == 201
+    positions = client.get(POSITIONS, headers=_auth(tokens["stephane"])).json()["positions"]
+    assert positions[0]["shapes"] == [{"orig": "e4", "brush": "green"}]  # before the 1st move
+    assert positions[5]["san"] == "e5"
+    assert positions[5]["shapes"] == [
+        {"orig": "c8", "dest": "f5", "brush": "green"},
+        {"orig": "e7", "dest": "e6", "brush": "yellow"},
+    ]
+    assert positions[6]["shapes"] == []  # 3...Bf5 : nothing, the variation's arrow stays apart
+    assert all("shapes" in p for p in positions)

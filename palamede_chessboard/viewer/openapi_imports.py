@@ -50,7 +50,8 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
     ("get", _POSITIONS): (
         "Rejouer une partie importée",
         "Les positions coup par coup, sous la forme de `/api/positions`, pour la rejouer dans le "
-        "viewer (#376, étape 2). " + _PRIVATE,
+        "viewer (#376, étape 2), avec pour chacune les flèches et cases colorées des commentaires "
+        "du PGN (`shapes`, balises Lichess `[%cal]` et `[%csl]`, #395). " + _PRIVATE,
         _TAG,
     ),
     ("post", _DRILL): (

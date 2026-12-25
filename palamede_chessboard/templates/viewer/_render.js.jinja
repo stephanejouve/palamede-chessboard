@@ -17,6 +17,8 @@ function draw() {
     // position to answer.
     const playable = REVIEW ? reviewPlayable() && REVIEW.color : (DRILL ? drillPlayable() && DRILL.side : atLive);
     window.__cgSetFen(fen, playable ? turn : null, playable, last);
+    // A study's arrows often show the next move : none while it is asked (#395).
+    if (window.__cgSetShapes) window.__cgSetShapes(DRILL || REVIEW ? [] : POS[idx].shapes);
   }
 }
 
