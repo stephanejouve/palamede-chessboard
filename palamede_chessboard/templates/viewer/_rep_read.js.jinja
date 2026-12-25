@@ -1,0 +1,96 @@
+// The repertoire read : the discovery mode (#407, PR 1). The tree of a
+// colour (GET …/tree) walked without playing : the line shown runs from the
+// start through the moves chosen, then on along the main line ; each
+// position shows its comment and its arrows, and where the tree branches,
+// the other moves to follow. Nothing is asked, nothing is judged : the
+// review's progress is not touched, the board is not playable.
+const readBand = document.getElementById('read-band');
+const READ_ENGINE = '<h3>Analyse Stockfish</h3><div class="locked">Pas d\'analyse en lecture du répertoire.</div>';
+
+// The line through the child indexes of ``path``, then each node's first
+// child to the end : the positions of the board, each with its node.
+function readLine(path) {
+  const root = REP_READ.tree;
+  POS = [{ fen: root.fen, shapes: root.shapes, comment: root.comment, node: root, k: null }];
+  let node = root;
+  for (let depth = 0; node.children.length; depth++) {
+    const k = depth < path.length ? path[depth] : 0;
+    const before = node.fen;
+    node = node.children[k];
+    POS.push({
+      fen: node.fen, san: node.san + node.glyph, color: fenTurn(before),
+      from: node.uci.slice(0, 2), to: node.uci.slice(2, 4),
+      shapes: node.shapes, comment: node.comment, avoid: node.avoid, node, k,
+    });
+  }
+}
+
+// The child indexes from the start to the position shown.
+function readPath() { return POS.slice(1, idx + 1).map(p => p.k); }
+
+// Another move from the position shown : the line goes on through it.
+function readFollow(k) {
+  const path = readPath().concat([k]);
+  readLine(path);
+  idx = path.length; userPinned = true;
+  draw(); list(); upd();
+}
+
+function readOptions(node) {
+  if (node.children.length < 2) return '';
+  const next = idx + 1 < POS.length ? POS[idx + 1].k : -1;
+  return '<span class="drill-note">Suites :</span>' + node.children.map((c, k) =>
+    '<button type="button" data-read="follow" data-k="' + k + '"' + (k === next ? ' class="act"' : '')
+    + (c.avoid ? ' title="Contre-exemple : jamais demandé en révision"' : '') + '>'
+    + escapeHtml(c.san + c.glyph) + (c.avoid ? ' ✗' : '') + '</button>').join('');
+}
+
+function readHtml() {
+  const here = POS[idx];
+  const title = '<span class="drill-title">Lecture · ' + SIDE_NAMES[REP_READ.color] + '</span>';
+  const avoid = here.avoid
+    ? '<span class="drill-note err">Contre-exemple : ce coup est à éviter, la révision ne le demande jamais.</span>' : '';
+  const said = here.comment ? '<span class="drill-note">' + escapeHtml(here.comment) + '</span>' : '';
+  return title + avoid + said + readOptions(here.node)
+    + '<button type="button" data-read="close">Fermer</button>';
+}
+
+// Called by upd() at every move shown : the band follows the position.
+function renderRead() {
+  readBand.hidden = !REP_READ;
+  if (REP_READ && POS[idx]) readBand.innerHTML = readHtml();
+}
+
+// The board leaves the game shown, as for a review : the tree is private.
+async function startRead(color) {
+  const got = await repFetch('GET', repPath(color) + '/tree');
+  if (!got.ok) { repSay('Lecture impossible : ' + got.detail + '.', true); return; }
+  leaveReview();
+  if (IMPORT_ID) closeImport();
+  CURRENT_GAME = ''; gameIdInput.value = '';
+  CLOCK = null; COMMENTS = [];
+  clocksBox.style.display = 'none';
+  startEventStream();  // closes the previous one, opens none (no game)
+  refreshExerciseBand('');
+  REP_READ = { color, tree: got.data.tree };
+  readLine([]); idx = 0; lastResult = '*'; userPinned = true;
+  ORIENT = color; applyOrientation(); updateUrl();
+  document.getElementById('hdr-meta').textContent = 'Lecture du répertoire · ' + SIDE_NAMES[color];
+  document.getElementById('engine').innerHTML = READ_ENGINE;
+  document.getElementById('pulse').classList.add('off');
+  document.getElementById('liveStatus').textContent = 'Lecture · privée';
+  draw(); list(); upd();
+}
+
+function leaveRead() {
+  if (!REP_READ) return;
+  REP_READ = null;
+  renderRead();
+}
+
+readBand.addEventListener('click', ev => {
+  const button = ev.target.closest('[data-read]');
+  if (!button || !REP_READ) return;
+  if (button.dataset.read === 'follow') { readFollow(Number(button.dataset.k)); return; }
+  leaveRead(); closeImport();
+});

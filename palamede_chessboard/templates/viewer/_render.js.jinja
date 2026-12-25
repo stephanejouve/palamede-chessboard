@@ -1,13 +1,14 @@
 function draw() {
-  if (!POS[idx] || !(gameId() || IMPORT_ID || REVIEW)) return;
+  if (!POS[idx] || !(gameId() || IMPORT_ID || REVIEW || REP_READ)) return;
   if (window.__cgSetFen) {
     // At-current-ply chessground update: only enable drag&drop when
     // viewing the latest position (idx === POS.length - 1). Historic
     // positions stay view-only to avoid users accidentally trying to
     // "correct" a past ply. A game over stays playable : the server says
     // « la partie est terminée » instead of a silent board (#332).
-    // An imported game is read only : nothing to play it against (#376).
-    const atLive = idx === POS.length - 1 && !IMPORT_ID;
+    // An imported game is read only : nothing to play it against (#376) ;
+    // so is the repertoire in its reading mode (#407).
+    const atLive = idx === POS.length - 1 && !IMPORT_ID && !REP_READ;
     // Turn to move is derived from the FEN active-color field.
     const fen = POS[idx].fen;
     const turn = fen.split(' ')[1] === 'w' ? 'white' : 'black';
@@ -82,6 +83,7 @@ function upd() {
   document.getElementById('trait').textContent = over ? 'Partie terminée' : (next ? 'Trait aux ' + next : '');
   renderComments();
   renderCaptures(POS[idx] && POS[idx].fen);
+  if (REP_READ) renderRead();  // the band follows the position shown (#407)
 }
 
 // Initial piece counts per side (standard chess start) — fallback only :

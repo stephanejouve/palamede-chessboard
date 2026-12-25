@@ -9,6 +9,7 @@ _ONE = "/api/me/repertoire/{color}"
 _MERGE = "/api/me/repertoire/{color}/merge"
 _REVIEW = "/api/me/repertoire/{color}/review"
 _STEP = "/api/me/repertoire/{color}/review/step"
+_TREE = "/api/me/repertoire/{color}/tree"
 _TAG = "joueurs"
 _VERSION = (
     "`If-Match` : la version lue (l'`ETag` de la lecture). Sans elle, 428 quand la couleur "
@@ -23,6 +24,7 @@ TOKEN_ROUTES = {
     ("post", _MERGE),
     ("get", _REVIEW),
     ("post", _STEP),
+    ("get", _TREE),
 }
 
 #: (summary, description, tag)
@@ -86,9 +88,20 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "chemin du répertoire est un 422 sans effet sur la révision.",
         _TAG,
     ),
+    ("get", _TREE): (
+        "Lire une couleur de mon répertoire",
+        "L'arbre du répertoire rangé, pour le mode lecture du viewer (#407) : chaque coup avec "
+        "la position atteinte (`fen`), son commentaire sans les balises `[%…]`, ses flèches et "
+        "cases (`shapes`), le symbole de son annotation (`glyph`) et ses suites (`children`, la "
+        "principale d'abord). `avoid` : un coup du camp du répertoire marqué `$2`, `$4` ou `$6`, "
+        "gardé comme contre-exemple et jamais demandé en révision. Rien n'est jugé, la révision "
+        "n'est pas touchée. Version dans l'en-tête `ETag`. 404 si la couleur est vide.",
+        _TAG,
+    ),
 }
 
 OK_SCHEMAS = {
+    ("get", _TREE): "RepertoireTree",
     ("get", _ALL): "Repertoire",
     ("put", _ONE): "RepertoireWritten",
     ("delete", _ONE): "RepertoireDeleted",
@@ -106,9 +119,10 @@ EXTRA_ERRORS = {
     ("post", _MERGE): ["412", "422", "428"],
     ("get", _REVIEW): ["404", "422"],
     ("post", _STEP): ["404", "422"],
+    ("get", _TREE): ["404", "422"],
 }
 
-NO_403 = {("get", _ALL), ("get", _ONE), ("get", _REVIEW)}
+NO_403 = {("get", _ALL), ("get", _ONE), ("get", _REVIEW), ("get", _TREE)}
 
 _COLOR = {"type": "string", "enum": ["white", "black"]}
 _SUMMARY = {
@@ -168,7 +182,38 @@ _JUDGED = _obj(
     ["right", "expected", "outcome", "status", "streak", "needed", "tried"],
 )
 
+_NODE_KEYS = ["san", "uci", "fen", "comment", "shapes", "glyph", "avoid", "children"]
+
 SCHEMAS: dict[str, dict] = {
+    "RepertoireNode": _obj(
+        {
+            "san": {"type": "string"},
+            "uci": {"type": "string"},
+            "fen": {"type": "string", "description": "la position après le coup"},
+            "comment": {"type": "string", "description": "sans les balises `[%…]`"},
+            "shapes": {"type": "array", "items": ref("Shape")},
+            "glyph": {"type": "string", "description": "`!`, `?`, `!!`, `??`, `!?`, `?!` ou vide"},
+            "avoid": {"type": "boolean", "description": "contre-exemple du camp du répertoire"},
+            "children": {"type": "array", "items": ref("RepertoireNode")},
+        },
+        _NODE_KEYS,
+    ),
+    "RepertoireTree": _obj(
+        {
+            "color": _COLOR,
+            "version": {"type": "string"},
+            "tree": _obj(
+                {
+                    "fen": {"type": "string", "description": "la position de départ"},
+                    "comment": {"type": "string"},
+                    "shapes": {"type": "array", "items": ref("Shape")},
+                    "children": {"type": "array", "items": ref("RepertoireNode")},
+                },
+                ["fen", "comment", "shapes", "children"],
+            ),
+        },
+        ["color", "version", "tree"],
+    ),
     "RepertoireSummary": _obj(_SUMMARY, _SUMMARY_KEYS),
     "Repertoire": _obj(
         {

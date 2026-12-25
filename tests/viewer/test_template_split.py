@@ -22,6 +22,7 @@ MARKERS = {
     "_imports.js": "async function loadImports()",
     "_drill.js": "async function drillStep(uci, settle",
     "_repertoire.js": "function startReview(color)",
+    "_rep_read.js": "async function startRead(color)",
     "_play.js": "async function playGameMove(uci)",
     "_chessconnect.js": "window.chessconnectAdapter = {",
     "_board.js": "import { Chessground }",
