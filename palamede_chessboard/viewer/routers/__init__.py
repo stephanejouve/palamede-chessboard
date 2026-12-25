@@ -13,9 +13,11 @@ See each submodule for details :
 * :mod:`palamede_chessboard.viewer.routers.admin` — administration of the accounts (#362).
 * :mod:`palamede_chessboard.viewer.routers.repertoire` — the player's opening repertoire (#373).
 * :mod:`palamede_chessboard.viewer.routers.imports` — games imported from elsewhere (#376).
+* :mod:`palamede_chessboard.viewer.routers.annotations` — a coach's shapes on the board (#395).
 """
 
 from palamede_chessboard.viewer.routers.admin import build_admin_router
+from palamede_chessboard.viewer.routers.annotations import build_annotations_router
 from palamede_chessboard.viewer.routers.coach import build_coach_router
 from palamede_chessboard.viewer.routers.devices import build_devices_router
 from palamede_chessboard.viewer.routers.elo import build_elo_router
@@ -29,6 +31,7 @@ from palamede_chessboard.viewer.routers.repertoire import build_repertoire_route
 
 __all__ = [
     "build_admin_router",
+    "build_annotations_router",
     "build_coach_router",
     "build_devices_router",
     "build_elo_router",

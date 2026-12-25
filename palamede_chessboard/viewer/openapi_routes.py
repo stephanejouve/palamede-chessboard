@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from palamede_chessboard.viewer import openapi_accounts as accounts
 from palamede_chessboard.viewer import openapi_admin as admin
+from palamede_chessboard.viewer import openapi_annotations as coach_shapes
 from palamede_chessboard.viewer import openapi_imports as imports
 from palamede_chessboard.viewer import openapi_repertoire as repertoire
 
@@ -305,6 +306,12 @@ OK_SCHEMAS |= repertoire.OK_SCHEMAS
 MEDIA_TYPES |= repertoire.MEDIA_TYPES
 EXTRA_ERRORS |= repertoire.EXTRA_ERRORS
 NO_403 |= repertoire.NO_403
+# The coach's board shapes (#395), annotated apart.
+TOKEN_ROUTES |= coach_shapes.TOKEN_ROUTES
+DOCS |= coach_shapes.DOCS
+OK_SCHEMAS |= coach_shapes.OK_SCHEMAS
+EXTRA_ERRORS |= coach_shapes.EXTRA_ERRORS
+NO_403 |= coach_shapes.NO_403
 
 # The import routes (#376), annotated apart too.
 TOKEN_ROUTES |= imports.TOKEN_ROUTES

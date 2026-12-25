@@ -58,6 +58,8 @@ RULES: dict[str, str] = {
     "chess_decline_draw": _PLAYERS,
     "chess_create_game": _CREATOR,
     "chess_post_commentary": _COMMENTER,
+    "chess_set_board_annotations": _COMMENTER,  # a coach's shapes (#395) : like a comment
+    "chess_clear_board_annotations": _COMMENTER,
     "chess_clock_start": _CLOCK,
     "chess_set_player_preferences": _OWN_ACCOUNT,
 }

@@ -24,6 +24,11 @@ from palamede_chessboard._mcp_tool_handlers._analysis import (
     _handle_chess_get_my_mistakes,
     _resolve_analyze_fen,
 )
+from palamede_chessboard._mcp_tool_handlers._annotations import (
+    _handle_chess_clear_board_annotations,
+    _handle_chess_get_board_annotations,
+    _handle_chess_set_board_annotations,
+)
 from palamede_chessboard._mcp_tool_handlers._games import (
     _handle_chess_create_game,
     _handle_chess_create_lesson,
@@ -76,4 +81,7 @@ TOOL_HANDLERS: dict[str, Callable[[dict, Path], Awaitable[dict]]] = {
     "chess_set_player_preferences": _handle_chess_set_player_preferences,
     "chess_whoami": _handle_chess_whoami,
     "chess_seat": _handle_chess_seat,
+    "chess_set_board_annotations": _handle_chess_set_board_annotations,
+    "chess_clear_board_annotations": _handle_chess_clear_board_annotations,
+    "chess_get_board_annotations": _handle_chess_get_board_annotations,
 }
