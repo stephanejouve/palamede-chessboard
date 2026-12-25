@@ -82,7 +82,13 @@ def test_import_then_export(client: TestClient, tokens: dict) -> None:
     assert put.status_code == 200, put.text
     body = put.json()
     assert (body["player"], body["color"], body["lines"]) == ("stephane", "black", 2)
-    assert body["imported"] == {"chapters": 1, "empty": 0, "duplicates": 0}
+    assert body["imported"] == {
+        "chapters": 1,
+        "empty": 0,
+        "duplicates": 0,
+        "truncated": 0,
+        "unattached": [],
+    }
     got = client.get(BLACK, headers=_auth(tokens["stephane"]))
     assert got.status_code == 200
     assert got.text == CHAPTER
@@ -101,7 +107,13 @@ def test_a_study_is_merged_and_exported_as_one_game(client: TestClient, tokens: 
     put = _put(client, tokens["stephane"], study)
     assert put.status_code == 200, put.text
     body = put.json()
-    assert body["imported"] == {"chapters": 3, "empty": 1, "duplicates": 0}
+    assert body["imported"] == {
+        "chapters": 3,
+        "empty": 1,
+        "duplicates": 0,
+        "truncated": 0,
+        "unattached": [],
+    }
     assert (body["lines"], body["positions"]) == (2, 8)
     got = client.get(BLACK, headers=_auth(tokens["stephane"]))
     assert got.text.count("[Event ") == 1  # one game with variations
@@ -213,3 +225,15 @@ def test_the_repertoire_is_built_by_additions(client: TestClient, tokens: dict) 
     )
     assert bad.status_code == 422
     assert client.get(ALL, headers=auth).json()["colors"]["black"]["version"] == body["version"]
+
+
+def test_the_depth_is_a_field_of_the_import(client: TestClient, tokens: dict) -> None:
+    # Step 3e : max_ply, 30 by default, from 1 to the limit ; anything else is a 422.
+    auth = _auth(tokens["stephane"])
+    long = "1. e4 c6 2. d4 d5 3. e5 Bf5 4. Nf3 e6 *\n"
+    got = client.put(BLACK, json={"pgn": long, "max_ply": 4}, headers=auth)
+    assert got.status_code == 200, got.text
+    assert got.json()["imported"]["truncated"] == 4 and got.json()["positions"] == 4
+    for bad in (0, 10_000):
+        r = client.post(MERGE, json={"pgn": long, "max_ply": bad}, headers=auth)
+        assert r.status_code == 422
