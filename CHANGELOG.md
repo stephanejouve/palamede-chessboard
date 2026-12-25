@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.43.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.42.0...v0.43.0) (2026-12-25)
+
+
+### Features
+
+* **repertoire:** pawn structures of a position and their typical plans ([#407](https://github.com/stephanejouve/palamede-chessboard/issues/407)) ([#410](https://github.com/stephanejouve/palamede-chessboard/issues/410)) ([7b1bc96](https://github.com/stephanejouve/palamede-chessboard/commit/7b1bc969199d25d2820a16c70fb27f85a536287a))
+* **repertoire:** read the repertoire in the viewer, its variations included ([#407](https://github.com/stephanejouve/palamede-chessboard/issues/407)) ([#409](https://github.com/stephanejouve/palamede-chessboard/issues/409)) ([0126425](https://github.com/stephanejouve/palamede-chessboard/commit/012642538792d6c8f91f23dd746454ef51e8a6fc))
+
 ## [0.42.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.41.0...v0.42.0) (2026-12-25)
 
 
