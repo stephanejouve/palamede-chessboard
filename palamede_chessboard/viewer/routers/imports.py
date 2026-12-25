@@ -32,7 +32,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict
 
-from palamede_chessboard import drill, drill_progress, imports
+from palamede_chessboard import drill, drill_progress, imports, shapes
 from palamede_chessboard.chessboard_state import GameState
 from palamede_chessboard.viewer.models import _games_dir
 from palamede_chessboard.viewer.routers.players import player_of_token
@@ -166,10 +166,12 @@ def build_imports_router() -> APIRouter:
     @router.get("/api/me/imports/{game_id}/positions")
     def my_import_positions(game_id: str, request: Request, response: Response) -> dict:
         state = _my_import(request, game_id)
+        # The arrows and squares of the PGN's comments (#395), per ply.
+        text = imports.read(_games_dir(), player_of_token(request)["player"], game_id)
         response.headers["Cache-Control"] = "no-store"
         return {
             "headers": state.metadata.to_pgn_headers(),
-            "positions": walk_positions(state),
+            "positions": shapes.with_shapes(walk_positions(state), shapes.mainline_shapes(text)),
             "result": state.metadata.result,
         }
 

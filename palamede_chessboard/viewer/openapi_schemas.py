@@ -110,9 +110,23 @@ SCHEMAS: dict[str, dict] = {
             "from": _STR_OR_NULL,
             "to": _STR_OR_NULL,
             "color": {"anyOf": [{"type": "string", "enum": ["w", "b"]}, {"type": "null"}]},
+            "shapes": {
+                "type": "array",
+                "items": ref("Shape"),
+                "description": "flèches et cases des commentaires du PGN (#395), parties importées",
+            },
         },
         ["fen", "san", "from", "to", "color"],
         "Une position ; la première (demi-coup 0) n'a ni coup ni couleur.",
+    ),
+    "Shape": _obj(
+        {
+            "orig": {"type": "string", "description": "case de départ, ou case colorée"},
+            "dest": {"type": "string", "description": "case d'arrivée ; absente pour une case"},
+            "brush": {"type": "string", "enum": ["green", "red", "yellow", "blue"]},
+        },
+        ["orig", "brush"],
+        "Une flèche ([%cal]) ou une case colorée ([%csl]), au format de chessground.",
     ),
     "PositionsResponse": _obj(
         {

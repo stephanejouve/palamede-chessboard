@@ -123,6 +123,7 @@ window.__cgSetFen = function(fen, turn, interactive, lastMove) {
   if (!fen) {
     cgLast = null;
     cg.set({ fen: 'start', lastMove: undefined, movable: { color: undefined, free: false } });
+    cg.setAutoShapes([]);  // no game shown : no arrow left over (#395)
     return;
   }
   cgLast = [fen, turn, interactive, lastMove];
@@ -138,6 +139,13 @@ window.__cgSetFen = function(fen, turn, interactive, lastMove) {
       events: { after: onUserDrop },
     },
   });
+};
+
+// The arrows and squares of the position shown (#395), from the PGN's
+// comments ([%cal], [%csl]) : ``{orig, dest, brush}`` or ``{orig, brush}``.
+// Replaced at every draw, so a move or a game changed leaves none behind.
+window.__cgSetShapes = function(shapes) {
+  if (cg) cg.setAutoShapes(shapes || []);
 };
 
 // Called by the classic script (role change, flip button). chessground's
