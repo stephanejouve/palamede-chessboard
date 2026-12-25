@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.41.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.40.0...v0.41.0) (2026-12-25)
+
+
+### Features
+
+* **coach:** draw arrows and squares on a game over MCP, outside the PGN ([#395](https://github.com/stephanejouve/palamede-chessboard/issues/395)) ([#403](https://github.com/stephanejouve/palamede-chessboard/issues/403)) ([09bae0a](https://github.com/stephanejouve/palamede-chessboard/commit/09bae0a50f695d2671336b2acb87165bc02a759e))
+
 ## [0.40.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.39.0...v0.40.0) (2026-12-25)
 
 
