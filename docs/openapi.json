@@ -5213,6 +5213,88 @@
           }
         ]
       }
+    },
+    "/api/me/repertoire/{color}/tree": {
+      "get": {
+        "tags": [
+          "joueurs"
+        ],
+        "summary": "Lire une couleur de mon répertoire",
+        "operationId": "my_repertoire_tree_api_me_repertoire__color__tree_get",
+        "parameters": [
+          {
+            "name": "color",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "white",
+                "black"
+              ],
+              "type": "string",
+              "title": "Color"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepertoireTree"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, révoqué ou inconnu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Partie ou ressource introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registre, données ou moteur indisponibles côté serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "L'arbre du répertoire rangé, pour le mode lecture du viewer (#407) : chaque coup avec la position atteinte (`fen`), son commentaire sans les balises `[%…]`, ses flèches et cases (`shapes`), le symbole de son annotation (`glyph`) et ses suites (`children`, la principale d'abord). `avoid` : un coup du camp du répertoire marqué `$2`, `$4` ou `$6`, gardé comme contre-exemple et jamais demandé en révision. Rien n'est jugé, la révision n'est pas touchée. Version dans l'en-tête `ETag`. 404 si la couleur est vide.",
+        "security": [
+          {
+            "jetonJoueur": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -6803,6 +6885,105 @@
           "status",
           "game_id",
           "state"
+        ]
+      },
+      "RepertoireNode": {
+        "type": "object",
+        "properties": {
+          "san": {
+            "type": "string"
+          },
+          "uci": {
+            "type": "string"
+          },
+          "fen": {
+            "type": "string",
+            "description": "la position après le coup"
+          },
+          "comment": {
+            "type": "string",
+            "description": "sans les balises `[%…]`"
+          },
+          "shapes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Shape"
+            }
+          },
+          "glyph": {
+            "type": "string",
+            "description": "`!`, `?`, `!!`, `??`, `!?`, `?!` ou vide"
+          },
+          "avoid": {
+            "type": "boolean",
+            "description": "contre-exemple du camp du répertoire"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepertoireNode"
+            }
+          }
+        },
+        "required": [
+          "san",
+          "uci",
+          "fen",
+          "comment",
+          "shapes",
+          "glyph",
+          "avoid",
+          "children"
+        ]
+      },
+      "RepertoireTree": {
+        "type": "object",
+        "properties": {
+          "color": {
+            "type": "string",
+            "enum": [
+              "white",
+              "black"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "tree": {
+            "type": "object",
+            "properties": {
+              "fen": {
+                "type": "string",
+                "description": "la position de départ"
+              },
+              "comment": {
+                "type": "string"
+              },
+              "shapes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Shape"
+                }
+              },
+              "children": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RepertoireNode"
+                }
+              }
+            },
+            "required": [
+              "fen",
+              "comment",
+              "shapes",
+              "children"
+            ]
+          }
+        },
+        "required": [
+          "color",
+          "version",
+          "tree"
         ]
       },
       "RepertoireSummary": {

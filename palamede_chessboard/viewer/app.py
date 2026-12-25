@@ -43,6 +43,7 @@ from palamede_chessboard.viewer.routers import (
     build_players_router,
     build_positions_router,
     build_realtime_router,
+    build_repertoire_read_router,
     build_repertoire_router,
 )
 from palamede_chessboard.viewer.session import SessionMiddleware
@@ -63,6 +64,7 @@ ROUTERS = (
     build_repertoire_router,
     build_imports_router,
     build_annotations_router,
+    build_repertoire_read_router,
 )
 
 #: Entry templates of the page's scripts, served under /assets/ (#59).

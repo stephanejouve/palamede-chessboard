@@ -28,6 +28,7 @@ from palamede_chessboard.viewer.routers.players import build_players_router
 from palamede_chessboard.viewer.routers.positions import build_positions_router
 from palamede_chessboard.viewer.routers.realtime import build_realtime_router
 from palamede_chessboard.viewer.routers.repertoire import build_repertoire_router
+from palamede_chessboard.viewer.routers.repertoire_read import build_repertoire_read_router
 
 __all__ = [
     "build_admin_router",
@@ -41,5 +42,6 @@ __all__ = [
     "build_players_router",
     "build_positions_router",
     "build_realtime_router",
+    "build_repertoire_read_router",
     "build_repertoire_router",
 ]

@@ -50,7 +50,8 @@ function repItem(color) {
   return '<li class="imports-item" data-color="' + color + '">'
     + '<span class="imports-meta">' + SIDE_NAMES[color] + ' · ' + s.lines + ' ligne' + (s.lines > 1 ? 's' : '')
     + ' · ' + escapeHtml(repQueueText(REP_QUEUES[color])) + '</span>'
-    + '<span class="imports-actions"><button type="button" data-rep="review">Réviser</button>'
+    + '<span class="imports-actions"><button type="button" data-rep="read">Lire</button>'
+    + '<button type="button" data-rep="review">Réviser</button>'
     + '<a href="' + repPath(color) + '" download>PGN</a>'
     + '<button type="button" data-rep="delete">Supprimer</button></span></li>';
 }
@@ -125,6 +126,7 @@ async function deleteRepertoire(color) {
   if (!got.ok) { repSay('Suppression refusée : ' + got.detail + '.', true); return; }
   repSay('Répertoire ' + SIDE_NAMES[color] + ' supprimé.', false);
   if (REVIEW && REVIEW.color === color) leaveReview();
+  if (REP_READ && REP_READ.color === color) { leaveRead(); closeImport(); }
   await loadRepertoire();
 }
 
@@ -228,6 +230,7 @@ async function reviewShowMiss(r, judged, settle) {
 
 // The board leaves the game shown : a review plays from the start position.
 function startReview(color) {
+  leaveRead();  // the reading mode gives way (#407)
   if (IMPORT_ID) closeImport();
   CURRENT_GAME = ''; gameIdInput.value = '';
   CLOCK = null; COMMENTS = [];
@@ -274,6 +277,7 @@ repBody.addEventListener('click', ev => {
   const item = ev.target.closest('[data-color]');
   if (!button || !item) return;
   if (button.dataset.rep === 'review') startReview(item.dataset.color);
+  else if (button.dataset.rep === 'read') startRead(item.dataset.color);
   else deleteRepertoire(item.dataset.color);
 });
 
@@ -289,5 +293,5 @@ repBox.addEventListener('toggle', () => { if (repBox.open) loadRepertoire(); });
 document.addEventListener('palamede-session', () => {
   renderRepertoire();
   if (repBox.open) loadRepertoire();
-  if (!signedIn() && REVIEW) { leaveReview(); closeImport(); }
+  if (!signedIn() && (REVIEW || REP_READ)) { leaveReview(); leaveRead(); closeImport(); }
 });

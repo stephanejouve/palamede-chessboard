@@ -100,8 +100,9 @@ def test_an_import_shown_leaves_the_server_s_routes_alone() -> None:
 
 def test_an_import_is_read_only_on_the_board() -> None:
     draw = _body(_js("_render.js.jinja"), "draw")
-    assert "if (!POS[idx] || !(gameId() || IMPORT_ID || REVIEW)) return;" in draw
-    assert "const atLive = idx === POS.length - 1 && !IMPORT_ID;" in draw
+    # The repertoire's reading mode (#407) is shown read only too.
+    assert "if (!POS[idx] || !(gameId() || IMPORT_ID || REVIEW || REP_READ)) return;" in draw
+    assert "const atLive = idx === POS.length - 1 && !IMPORT_ID && !REP_READ;" in draw
 
 
 def test_the_url_keeps_the_import_and_a_server_game_leaves_it() -> None:

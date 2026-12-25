@@ -68,6 +68,7 @@ async function loadImports() {
 // its clock, band and buttons gone ; the last position first, as a game over.
 function showImport(id, data) {
   leaveReview();  // a review of the repertoire is left (#373)
+  leaveRead();  // and its reading (#407)
   IMPORT_ID = id;
   CURRENT_GAME = '';
   gameIdInput.value = '';
