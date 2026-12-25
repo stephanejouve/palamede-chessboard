@@ -4395,7 +4395,7 @@
             }
           }
         },
-        "description": "Corps `{moves, move}` : `moves`, les coups joués depuis le départ (UCI ou SAN), chacun prévu par le répertoire ; `move`, le coup tenté quand c'est au joueur, `null` pour recevoir la réponse adverse. Le serveur juge (`judged` : juste ou non, coups attendus, effet sur la série), donne le coup avec lequel la ligne continue (`played`), joue la réponse adverse (`reply`, vers la position due la plus proche) et dit si la ligne est finie (`end`). Un raté revient le lendemain ; un coup illisible, illégal ou hors du chemin du répertoire est un 422 sans effet sur la révision.",
+        "description": "Corps `{moves, move}` : `moves`, les coups joués depuis le départ (UCI ou SAN), chacun prévu par le répertoire ; `move`, le coup tenté quand c'est au joueur, `null` pour recevoir la réponse adverse. Le serveur juge (`judged` : juste ou non, coups attendus, effet sur la série), donne le coup avec lequel la ligne continue (`played`), joue la réponse adverse (`reply`, vers la position due la plus proche) et dit si la ligne est finie (`end`). Sur un raté, la page montre un instant la position atteinte (`judged.tried`), la rétablit et le joueur rejoue (#399) ; le bon coup rejoué le même jour ne compte pas. Un raté revient le lendemain ; un coup illisible, illégal ou hors du chemin du répertoire est un 422 sans effet sur la révision.",
         "security": [
           {
             "jetonJoueur": []
@@ -6707,6 +6707,31 @@
                   },
                   "needed": {
                     "type": "integer"
+                  },
+                  "tried": {
+                    "allOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "uci": {
+                            "type": "string"
+                          },
+                          "san": {
+                            "type": "string"
+                          },
+                          "fen": {
+                            "type": "string",
+                            "description": "la position atteinte, à afficher"
+                          }
+                        },
+                        "required": [
+                          "uci",
+                          "san",
+                          "fen"
+                        ]
+                      }
+                    ],
+                    "description": "le coup tenté et la position atteinte : montrée un instant sur un raté"
                   }
                 },
                 "required": [
@@ -6715,7 +6740,8 @@
                   "outcome",
                   "status",
                   "streak",
-                  "needed"
+                  "needed",
+                  "tried"
                 ]
               },
               {

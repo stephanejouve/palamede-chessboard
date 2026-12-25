@@ -77,7 +77,9 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "recevoir la réponse adverse. Le serveur juge (`judged` : juste ou non, coups attendus, "
         "effet sur la série), donne le coup avec lequel la ligne continue (`played`), joue la "
         "réponse adverse (`reply`, vers la position due la plus proche) et dit si la ligne est "
-        "finie (`end`). Un raté revient le lendemain ; un coup illisible, illégal ou hors du "
+        "finie (`end`). Sur un raté, la page montre un instant la position atteinte (`judged.tried`), "
+        "la rétablit et le joueur rejoue (#399) ; le bon coup rejoué le même jour ne compte pas. "
+        "Un raté revient le lendemain ; un coup illisible, illégal ou hors du "
         "chemin du répertoire est un 422 sans effet sur la révision.",
         _TAG,
     ),
@@ -146,8 +148,12 @@ _JUDGED = _obj(
         "status": {"type": "string", "enum": ["new", "due", "waiting", "mastered"]},
         "streak": {"type": "integer"},
         "needed": {"type": "integer"},
+        "tried": {
+            "allOf": [_MOVE],
+            "description": "le coup tenté et la position atteinte : montrée un instant sur un raté",
+        },
     },
-    ["right", "expected", "outcome", "status", "streak", "needed"],
+    ["right", "expected", "outcome", "status", "streak", "needed", "tried"],
 )
 
 SCHEMAS: dict[str, dict] = {

@@ -63,6 +63,13 @@ def test_a_miss_shows_the_move_and_goes_on_with_it(tmp_path: Path) -> None:
         "status": "waiting",
         "streak": 0,
         "needed": 3,
+        # The move tried and where it led : the page shows it a moment, then
+        # puts the position back and the player plays again (#399).
+        "tried": {
+            "uci": "e7e5",
+            "san": "e5",
+            "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+        },
     }
     assert got["played"]["san"] == "c6" and got["reply"]["san"] == "d4"
 
