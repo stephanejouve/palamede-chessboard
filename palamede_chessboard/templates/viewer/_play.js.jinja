@@ -1,0 +1,44 @@
+// One move, whatever the device : the mouse, or an eBoard through the
+// Chessconnect extension (#396). Each answer is the server's verdict, never
+// a guess : ``{ok: true}`` once the move is played and shown, else
+// ``{ok: false, message}`` in the server's words, in French (#322).
+
+// The exercise was left while its move was judged.
+const EXERCISE_STOPPED = { ok: false, message: 'Exercice arrêté : coup non joué.' };
+// Not the player's turn, or a reply still on its way : no premove (#67).
+const NOT_YOUR_MOVE = { ok: false, message: 'Pas à vous de jouer.' };
+
+// A move of the game shown. #34 : played by the session's player, whose
+// cookie goes with the request (#351) ; the page holds no token. Played,
+// the game is read again at once : the position exposed is the one just
+// played, not the one before it.
+async function playGameMove(uci) {
+  const gid = gameId();  // the displayed game, not the search box (#46)
+  if (!gid) return { ok: false, message: 'Aucune partie affichée.' };
+  try {
+    const r = await fetch('/api/games/' + encodeURIComponent(gid) + '/move', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uci }),
+    });
+    if (!r.ok) {
+      // Illegal move (422), missing / invalid session (401), not this
+      // player's turn or game (403), no move before the clock (#330).
+      const body = await r.json().catch(() => ({}));
+      return { ok: false, message: typeof body.detail === 'string' ? body.detail : 'Coup refusé par le serveur.' };
+    }
+  } catch (_) {
+    return { ok: false, message: 'Serveur injoignable : coup non envoyé.' };
+  }
+  await pollPositions();
+  return { ok: true };
+}
+
+// The exercise on the board takes the move first : a repertoire review
+// (#373), then a training on an imported game (#376). ``null`` when none is
+// going on ; else the promise of the verdict.
+function exerciseMove(uci) {
+  if (REVIEW) return reviewPlayable() ? new Promise(settle => reviewStep(uci, settle)) : Promise.resolve(NOT_YOUR_MOVE);
+  if (DRILL) return drillPlayable() ? new Promise(settle => drillStep(uci, settle)) : Promise.resolve(NOT_YOUR_MOVE);
+  return null;
+}

@@ -117,7 +117,7 @@ def test_a_miss_is_shown_then_taken_back_and_played_again() -> None:
     # #399 (owner, 25/12) : the line no longer goes on with the planned move ;
     # the player plays again, like Chessconnect's rule for a puzzle (#396).
     step = _body(REP_JS, "reviewStep")
-    assert "if (!s.judged.right) { await reviewShowMiss(r, s.judged); return; }" in step
+    assert "if (!s.judged.right) { await reviewShowMiss(r, s.judged, settle); return; }" in step
     assert step.index("reviewShowMiss") < step.index("reviewPush(s.played)")
     miss = _body(REP_JS, "reviewShowMiss")
     assert "reviewPush(judged.tried)" in miss

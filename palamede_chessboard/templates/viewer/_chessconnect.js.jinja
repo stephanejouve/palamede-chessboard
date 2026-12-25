@@ -1,0 +1,93 @@
+// Chessconnect's Adapter API, version 1 (#396) : the browser extension
+// drives an eBoard (Chessnut, DGT, Millennium…) from this page. It reads the
+// board about 10 times a second (getState) and plays the moves made on the
+// eBoard (move). The server cannot tell such a move from the mouse's : the
+// same operations, the same verdicts (_play.js). Nothing is pushed to the
+// eBoard : the extension reads the opponent's moves, the take-backs and the
+// refusals from the FEN exposed and from move()'s answers.
+// Specification : chessconnect.de, « for chess sites », Adapter API.
+
+const UCI_MOVE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+
+// The remaining times, the side to move's drifted as on the page's clocks.
+function adapterClock(finished) {
+  if (!CLOCK || typeof CLOCK.white_seconds !== 'number' || typeof CLOCK.black_seconds !== 'number') return null;
+  const running = !!CLOCK.started && !finished;
+  const drift = running ? Math.max(0, Date.now() / 1000 - (CLOCK.last_move_ts || clockClientTs)) : 0;
+  const ms = (seconds, side) => Math.max(0, Math.round((seconds - (CLOCK.active === side ? drift : 0)) * 1000));
+  return { whiteMs: ms(CLOCK.white_seconds, 'white'), blackMs: ms(CLOCK.black_seconds, 'black'), running };
+}
+
+// A review line or a training : the position shown, the side trained.
+// Its gameId changes with each exercise, never during it : a miss taken
+// back keeps it, and the eBoard guides the piece back (#399).
+function exerciseState(exercise, color, id, missed) {
+  const finished = !!exercise.done;
+  const state = {
+    state: finished ? 'finished' : 'ongoing',
+    playerColor: color,
+    fen: POS[idx].fen,
+    gameId: id,
+    result: null,
+    clock: null,
+    variant: 'standard',
+    orientation: boardOrientation(),
+  };
+  if (finished) state.outcome = missed ? 'failure' : 'success';
+  return state;
+}
+
+// A game of the server : only for one of its players (the session's seat).
+// A game watched is no board to play on : null, so that the extension never
+// offers a move the server would refuse. The live position, whatever move
+// of the history is shown.
+function gameState() {
+  const colors = GAME_END.colors || [];
+  if (!colors.length || !POS.length) return null;
+  const finished = lastResult !== '*';
+  const waiting = !!CLOCK && CLOCK.started === false;  // no move before the clock (#330)
+  return {
+    state: finished ? 'finished' : waiting ? 'not_started' : 'ongoing',
+    playerColor: colors.length === 2 ? 'both' : colors[0],
+    fen: POS[POS.length - 1].fen,
+    gameId: CURRENT_GAME,
+    result: finished ? lastResult : null,
+    clock: adapterClock(finished),
+    variant: 'standard',
+    orientation: boardOrientation(),
+  };
+}
+
+// An imported game read, or no board at all : nothing to play, null.
+function adapterState() {
+  if (REVIEW) return exerciseState(REVIEW, REVIEW.color, 'review-' + REVIEW.color + '-' + REVIEW.run, REVIEW.wrong);
+  if (DRILL) return exerciseState(DRILL, DRILL.side, 'drill-' + IMPORT_ID + '-' + DRILL.run, DRILL.mistakes);
+  if (CURRENT_GAME) return gameState();
+  return null;
+}
+
+// A move from the eBoard, in UCI (promotion in lower case, castling as the
+// king's move) : no promotion dialog, no confirmation. fetch and setTimeout
+// only, never requestAnimationFrame : it works with the tab in the background.
+async function adapterMove(uci) {
+  if (typeof uci !== 'string' || !UCI_MOVE.test(uci)) return { ok: false, message: 'Coup illisible : notation UCI attendue, par exemple e2e4.' };
+  const exercise = exerciseMove(uci);
+  if (exercise) return exercise;
+  const game = CURRENT_GAME ? gameState() : null;
+  if (!game) return { ok: false, message: 'Aucun échiquier où jouer.' };
+  if (game.state === 'finished') return { ok: false, message: 'La partie est terminée.' };
+  if (game.playerColor !== 'both' && fenTurn(game.fen) !== game.playerColor[0]) return NOT_YOUR_MOVE;
+  return playGameMove(uci);
+}
+
+// getState never throws : a page error reads as « no board ». move answers
+// a refusal for an error, as the specification counts it.
+window.chessconnectAdapter = {
+  version: 1,
+  getState() {
+    try { return adapterState(); } catch (_) { return null; }
+  },
+  move(uci) {
+    return adapterMove(uci).catch(() => ({ ok: false, message: 'Coup non joué : erreur de la page.' }));
+  },
+};

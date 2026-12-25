@@ -11,6 +11,9 @@ let IMPORT_ID = (params.get('import') || '').trim();
 let DRILL = null;
 // A review of the player's repertoire (#373, step 3c), see _repertoire.js.
 let REVIEW = null;
+// Bumped at each review line or training started : Chessconnect's gameId
+// changes with the exercise, never during it (#396).
+let EXERCISE_RUN = 0;
 let CURRENT_GAME = IMPORT_ID ? '' : (params.get('game') || '').trim();
 gameIdInput.value = CURRENT_GAME;
 roleSelect.value = params.get('viewer') || 'spectator';

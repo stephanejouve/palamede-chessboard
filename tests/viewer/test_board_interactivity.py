@@ -93,9 +93,13 @@ def test_refused_move_restores_the_full_server_state() -> None:
     assert "cgLast = [fen, turn, interactive, lastMove];" in js
     assert "else cg.set({ lastMove: undefined });" in restore
     drop = _function_body(js, "onUserDrop")
-    # Les deux chemins d'échec (réponse refusée, erreur réseau) passent par là.
-    assert drop.count("restoreBoard();") == 2
+    # Les deux chemins d'échec (réponse refusée, erreur réseau) rendent un
+    # verdict négatif dans playGameMove (#396) ; tout refus passe par là.
+    assert drop.index("if (verdict.ok) return;") < drop.index("restoreBoard();")
+    assert drop.count("restoreBoard();") == 1
     assert "cg.set({ fen:" not in drop
+    play = (TEMPLATES_DIR / "viewer" / "_play.js.jinja").read_text(encoding="utf-8")
+    assert play.count("return { ok: false, message:") >= 3  # pas de partie, refus, réseau
 
 
 def test_premoves_are_disabled() -> None:

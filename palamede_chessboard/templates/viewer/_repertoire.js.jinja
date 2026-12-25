@@ -172,21 +172,29 @@ function reviewPush(move) {
 function reviewMoves() { return POS.slice(1).map(p => p.from + p.to + (p.promo || '')); }
 
 // One step : the line's start or the player's move ; the server judges.
-async function reviewStep(uci) {
+// ``settle`` gets the move's verdict (#396) : ``{ok: true}`` once the move is
+// shown, a miss included (Chessconnect's rule for a puzzle), else
+// ``{ok: false, message}``.
+async function reviewStep(uci, settle = () => {}) {
   const r = REVIEW;
   const moves = reviewMoves();
   r.busy = true;
   const got = await repFetch('POST', repPath(r.color) + '/review/step', { moves, move: uci });
-  if (REVIEW !== r) return;  // stopped or restarted meanwhile
+  if (REVIEW !== r) { settle(EXERCISE_STOPPED); return; }  // stopped or restarted meanwhile
   r.busy = false;
-  if (!got.ok) { r.note = 'Coup refusé : ' + got.detail + '.'; r.error = true; draw(); renderReview(); return; }
+  if (!got.ok) {
+    r.note = 'Coup refusé : ' + got.detail + '.'; r.error = true; draw(); renderReview();
+    settle({ ok: false, message: r.note });
+    return;
+  }
   const s = got.data;
   if (s.judged) {
     r.error = !s.judged.right;
-    if (!s.judged.right) { await reviewShowMiss(r, s.judged); return; }
+    if (!s.judged.right) { await reviewShowMiss(r, s.judged, settle); return; }
     if (r.retrying) { r.retrying = false; r.note = REVIEW_RETRIED; }
     else { r.right += 1; r.note = REVIEW_OUTCOMES[s.judged.outcome](s.judged); }
     reviewPush(s.played);
+    settle({ ok: true });
   }
   if (s.reply) {
     r.busy = true;
@@ -202,11 +210,14 @@ async function reviewStep(uci) {
 // A miss (#399) : the position it led to is shown a moment, then taken back,
 // and the player plays again ; the line goes on only with the right move.
 // Same rule as Chessconnect's for a puzzle, whatever the device.
-async function reviewShowMiss(r, judged) {
+// The miss is played, then taken back with the same gameId : the eBoard
+// guides the piece back to its square (#396).
+async function reviewShowMiss(r, judged, settle) {
   r.wrong += 1; r.retrying = true;
   r.note = REVIEW_OUTCOMES[judged.outcome](judged);
   r.busy = true;
   reviewPush(judged.tried);
+  settle({ ok: true });
   await new Promise(done => setTimeout(done, REVIEW_MISS_MS));
   if (REVIEW !== r) return;
   POS.pop();
@@ -223,7 +234,7 @@ function startReview(color) {
   clocksBox.style.display = 'none';
   startEventStream();  // closes the previous one, opens none (no game)
   refreshExerciseBand('');
-  REVIEW = { color, right: 0, wrong: 0, note: '', error: false, busy: false, done: false, retrying: false };
+  REVIEW = { color, right: 0, wrong: 0, note: '', error: false, busy: false, done: false, retrying: false, run: ++EXERCISE_RUN };
   POS = [{ fen: START_FEN }]; idx = 0; lastResult = '*'; userPinned = false;
   ORIENT = color; applyOrientation(); updateUrl();
   document.getElementById('hdr-meta').textContent = 'Révision du répertoire · ' + SIDE_NAMES[color];

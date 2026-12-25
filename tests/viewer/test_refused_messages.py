@@ -199,5 +199,9 @@ class TestPage:
     def test_the_script_never_shows_a_bare_http_code(self) -> None:
         assert "'HTTP ' + r.status" not in BOARD_JS
         assert "Network error" not in BOARD_JS
-        assert "Serveur injoignable : coup non envoyé." in BOARD_JS
+        # The verdict of a move is _play.js's (#396) ; the board shows its message.
+        play = (TEMPLATES_DIR / "viewer" / "_play.js.jinja").read_text(encoding="utf-8")
+        assert "Serveur injoignable : coup non envoyé." in play
+        assert "'HTTP ' + r.status" not in play
+        assert "showMoveError(verdict.message);" in BOARD_JS
         assert "errorEl.hidden = false;" in BOARD_JS and "errorEl.hidden = true;" in BOARD_JS

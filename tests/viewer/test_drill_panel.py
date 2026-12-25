@@ -88,7 +88,9 @@ def test_another_game_ends_the_training() -> None:
 
 def test_a_stale_answer_is_dropped() -> None:
     # Stopped or restarted while the server answered : that answer is ignored.
-    assert DRILL_JS.count("if (DRILL !== d) return;") == 2
+    # The first guard also answers the eBoard's move : the exercise stopped (#396).
+    assert DRILL_JS.count("if (DRILL !== d) { settle(EXERCISE_STOPPED); return; }") == 1
+    assert DRILL_JS.count("if (DRILL !== d) return;") == 1
 
 
 # ---- mastery (#376, step 3, PR 2) --------------------------------------------
