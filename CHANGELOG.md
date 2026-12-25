@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.42.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.41.0...v0.42.0) (2026-12-25)
+
+
+### Features
+
+* **viewer:** Chessconnect Adapter API v1, an eBoard driven from Chrome ([#396](https://github.com/stephanejouve/palamede-chessboard/issues/396)) ([#405](https://github.com/stephanejouve/palamede-chessboard/issues/405)) ([780f967](https://github.com/stephanejouve/palamede-chessboard/commit/780f96776642e991cb302aac67cda5f9596f47ad))
+
 ## [0.41.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.40.0...v0.41.0) (2026-12-25)
 
 
