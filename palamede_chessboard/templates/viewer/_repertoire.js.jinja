@@ -14,6 +14,7 @@ const repNote = document.getElementById('repertoire-note');
 const reviewBand = document.getElementById('review-band');
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const REVIEW_PAUSE_MS = 450;  // the move seen before the reply
+const REVIEW_MISS_MS = 500;  // a missed move shown, then taken back (#399, Chessconnect's rule)
 const REP_ENGINE = '<h3>Analyse Stockfish</h3><div class="locked">Pas d\'analyse pendant une révision : à vous de trouver le coup.</div>';
 let REPERTOIRE = { white: null, black: null };  // summaries, from the server
 let REP_QUEUES = { white: null, black: null };  // review queues
@@ -139,8 +140,10 @@ const REVIEW_OUTCOMES = {
   counted: j => 'Juste. Série ' + j.streak + '/' + j.needed + ', des jours différents.',
   same_day: () => 'Juste (déjà comptée aujourd\'hui).',
   mastered: j => 'Juste : position maîtrisée (' + j.needed + ' jours différents).',
-  reset: j => 'Pas ce coup : le répertoire prévoit ' + j.expected.join(' ou ') + '. À revoir demain.',
+  reset: j => 'Pas ce coup : le répertoire prévoit ' + j.expected.join(' ou ') + '. Rejouez-le (à revoir demain).',
 };
+// The right move played again after a miss : it does not count (#399).
+const REVIEW_RETRIED = 'Juste. Le raté reste compté : cette position revient demain.';
 
 function reviewHtml(r) {
   const head = '<span class="drill-title">Révision · ' + SIDE_NAMES[r.color] + ' · justes ' + r.right
@@ -179,9 +182,10 @@ async function reviewStep(uci) {
   if (!got.ok) { r.note = 'Coup refusé : ' + got.detail + '.'; r.error = true; draw(); renderReview(); return; }
   const s = got.data;
   if (s.judged) {
-    r[s.judged.right ? 'right' : 'wrong'] += 1;
-    r.note = REVIEW_OUTCOMES[s.judged.outcome](s.judged);
     r.error = !s.judged.right;
+    if (!s.judged.right) { await reviewShowMiss(r, s.judged); return; }
+    if (r.retrying) { r.retrying = false; r.note = REVIEW_RETRIED; }
+    else { r.right += 1; r.note = REVIEW_OUTCOMES[s.judged.outcome](s.judged); }
     reviewPush(s.played);
   }
   if (s.reply) {
@@ -195,6 +199,22 @@ async function reviewStep(uci) {
   renderReview(); draw();
 }
 
+// A miss (#399) : the position it led to is shown a moment, then taken back,
+// and the player plays again ; the line goes on only with the right move.
+// Same rule as Chessconnect's for a puzzle, whatever the device.
+async function reviewShowMiss(r, judged) {
+  r.wrong += 1; r.retrying = true;
+  r.note = REVIEW_OUTCOMES[judged.outcome](judged);
+  r.busy = true;
+  reviewPush(judged.tried);
+  await new Promise(done => setTimeout(done, REVIEW_MISS_MS));
+  if (REVIEW !== r) return;
+  POS.pop();
+  idx = POS.length - 1;
+  r.busy = false;
+  draw(); list(); upd(); renderReview();
+}
+
 // The board leaves the game shown : a review plays from the start position.
 function startReview(color) {
   if (IMPORT_ID) closeImport();
@@ -203,7 +223,7 @@ function startReview(color) {
   clocksBox.style.display = 'none';
   startEventStream();  // closes the previous one, opens none (no game)
   refreshExerciseBand('');
-  REVIEW = { color, right: 0, wrong: 0, note: '', error: false, busy: false, done: false };
+  REVIEW = { color, right: 0, wrong: 0, note: '', error: false, busy: false, done: false, retrying: false };
   POS = [{ fen: START_FEN }]; idx = 0; lastResult = '*'; userPinned = false;
   ORIENT = color; applyOrientation(); updateUrl();
   document.getElementById('hdr-meta').textContent = 'Révision du répertoire · ' + SIDE_NAMES[color];

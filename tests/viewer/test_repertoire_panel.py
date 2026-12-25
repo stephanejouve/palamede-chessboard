@@ -111,3 +111,24 @@ def test_several_files_are_sent_together(client: TestClient) -> None:
     assert 'data-mode="merge">Ajouter au répertoire</button>' in page
     assert 'data-mode="replace">Remplacer</button>' in page
     assert "files.map(f => f.text())" in _body(REP_JS, "repPgnText")
+
+
+def test_a_miss_is_shown_then_taken_back_and_played_again() -> None:
+    # #399 (owner, 25/12) : the line no longer goes on with the planned move ;
+    # the player plays again, like Chessconnect's rule for a puzzle (#396).
+    step = _body(REP_JS, "reviewStep")
+    assert "if (!s.judged.right) { await reviewShowMiss(r, s.judged); return; }" in step
+    assert step.index("reviewShowMiss") < step.index("reviewPush(s.played)")
+    miss = _body(REP_JS, "reviewShowMiss")
+    assert "reviewPush(judged.tried)" in miss
+    assert "setTimeout(done, REVIEW_MISS_MS)" in miss
+    assert miss.index("REVIEW_MISS_MS") < miss.index("POS.pop()")
+    assert "if (REVIEW !== r) return;" in miss  # stopped meanwhile : nothing touched
+    assert "const REVIEW_MISS_MS = 500;" in REP_JS
+
+
+def test_the_right_move_played_again_does_not_count() -> None:
+    step = _body(REP_JS, "reviewStep")
+    assert "if (r.retrying) { r.retrying = false; r.note = REVIEW_RETRIED; }" in step
+    assert "else { r.right += 1;" in step
+    assert "r.wrong += 1; r.retrying = true;" in _body(REP_JS, "reviewShowMiss")

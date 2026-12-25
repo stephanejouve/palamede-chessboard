@@ -290,7 +290,8 @@ def step(
     """Judge ``move`` after ``moves`` (``None`` : only the opponent's turn to play).
 
     The answer : ``judged`` (``None`` without a move, else ``right``, the
-    ``expected`` moves in SAN, the ``outcome`` and the position's ``status``),
+    ``expected`` moves in SAN, the ``outcome``, the position's ``status`` and
+    the move ``tried`` with the position it led to, shown a moment on a miss),
     ``played`` (the move the line goes on with : the player's if right, else
     the planned one), ``reply`` (the opponent's, or ``None``) and ``end``
     (nothing left to ask on this line).
@@ -320,6 +321,7 @@ def _answer(
     if not tree.is_mine(epd):
         raise ReviewRefused("Ce n'est pas à vous de jouer : demandez la réponse adverse")
     tried = _parse(board, text).uci()
+    shown = _move(board, tried)  # the position it led to : shown a moment on a miss (#399)
     planned = tree.edges[epd]
     right = tried in planned
     item = items.setdefault(epd, _blank())
@@ -334,6 +336,7 @@ def _answer(
         "status": _status(item, stamp),
         "streak": item["streak"],
         "needed": MASTERY,
+        "tried": shown,
     }
     played = _move(board, goes_on)
     board.push_uci(goes_on)
