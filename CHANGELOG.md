@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.45.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.44.0...v0.45.0) (2026-12-26)
+
+
+### Features
+
+* **repertoire:** nom de l'ouverture et chapitres d'étude en révision, en lecture et pour le coach ([#416](https://github.com/stephanejouve/palamede-chessboard/issues/416)) ([66a0c8a](https://github.com/stephanejouve/palamede-chessboard/commit/66a0c8a9b9972caddbdb5b557e622f82c1292e11))
+* **repertoire:** réviser un seul chapitre d'étude ([#419](https://github.com/stephanejouve/palamede-chessboard/issues/419)) ([f2f770f](https://github.com/stephanejouve/palamede-chessboard/commit/f2f770f152357abad06591adfb57751449f1aed4))
+* **viewer:** fil d'Ariane de l'ouverture permanent, au-dessus des commentaires ([#418](https://github.com/stephanejouve/palamede-chessboard/issues/418)) ([5c1ddeb](https://github.com/stephanejouve/palamede-chessboard/commit/5c1ddeb3c340b8eed7fb677b5a4495b3e071dca9))
+
 ## [0.44.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.43.0...v0.44.0) (2026-12-26)
 
 
