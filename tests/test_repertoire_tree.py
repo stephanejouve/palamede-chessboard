@@ -101,3 +101,18 @@ def test_clean_drops_every_command_and_collapses_spaces() -> None:
 def test_a_text_without_a_game_is_refused() -> None:
     with pytest.raises(ValueError):
         repertoire_tree.tree("", "white")
+
+
+def test_each_position_known_to_the_eco_table_carries_its_name(tree: dict) -> None:
+    assert tree["opening"] is None  # the start : no opening yet
+    advance = _walk(tree, "e4", "c6", "d4", "d5", "e5")["opening"]
+    assert advance == {"eco": "B12", "name": "Caro-Kann Defense: Advance Variation"}
+    # 3…Bg4? 4.f3 : unknown to the table, the viewer keeps the last name met.
+    assert _walk(tree, "e4", "c6", "d4", "d5", "e5", "Bg4", "f3")["opening"] is None
+
+
+def test_a_single_game_names_its_ends_of_line_by_its_title(tree: dict) -> None:
+    assert _walk(tree, "e4", "c6", "d4", "d5", "e5", "Bf5", "Nf3")["chapters"] == ["Caro-Kann"]
+    assert _walk(tree, "e4", "c6", "d4", "d5", "f3")["chapters"] == ["Caro-Kann"]
+    assert _walk(tree, "e4", "c6", "d4", "d5", "e5")["chapters"] == []  # not an end
+    assert tree["chapters"] == []

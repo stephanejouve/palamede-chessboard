@@ -117,7 +117,10 @@ def test_a_study_is_merged_and_exported_as_one_game(client: TestClient, tokens: 
     assert (body["lines"], body["positions"]) == (2, 8)
     got = client.get(BLACK, headers=_auth(tokens["stephane"]))
     assert got.text.count("[Event ") == 1  # one game with variations
-    assert "3. exd5 ( 3. e5 Bf5 { B12 } ) 3... cxd5 { B13 } *" in got.text
+    assert (
+        "3. exd5 ( 3. e5 Bf5 { [%chapter S: Avance] } ) 3... cxd5 { [%chapter S: Echange] } *"
+        in got.text
+    )
     assert got.headers["etag"] == put.headers["etag"]
 
 

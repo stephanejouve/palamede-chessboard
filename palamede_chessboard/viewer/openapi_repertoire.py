@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from palamede_chessboard.viewer.openapi_repertoire_read import CHAPTERS, OPENING
+from palamede_chessboard.viewer.openapi_repertoire_read import SCHEMAS as READ_SCHEMAS
 from palamede_chessboard.viewer.openapi_schemas import _obj, ref
 
 _ALL = "/api/me/repertoire"
@@ -85,8 +87,10 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "prévu par le répertoire ; `move`, le coup tenté quand c'est au joueur, `null` pour "
         "recevoir la réponse adverse. Le serveur juge (`judged` : juste ou non, coups attendus, "
         "effet sur la série), donne le coup avec lequel la ligne continue (`played`), joue la "
-        "réponse adverse (`reply`, vers la position due la plus proche) et dit si la ligne est "
-        "finie (`end`). Sur un raté, la page montre un instant la position atteinte (`judged.tried`), "
+        "réponse adverse (`reply`, vers la position due la plus proche), dit si la ligne est "
+        "finie (`end`) et la nomme (`opening` : code ECO et nom de la dernière position connue "
+        "de la table d'ouvertures Lichess) ; `chapters` : les titres des chapitres d'étude des "
+        "lignes encore devant, de moins en moins nombreux à mesure qu'on avance. Sur un raté, la page montre un instant la position atteinte (`judged.tried`), "
         "la rétablit et le joueur rejoue (#399) ; le bon coup rejoué le même jour ne compte pas. "
         "Un raté revient le lendemain ; un coup illisible, illégal ou hors du "
         "chemin du répertoire est un 422 sans effet sur la révision.",
@@ -96,7 +100,9 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "Lire une couleur de mon répertoire",
         "L'arbre du répertoire rangé, pour le mode lecture du viewer (#407) : chaque coup avec "
         "la position atteinte (`fen`), son commentaire sans les balises `[%…]`, ses flèches et "
-        "cases (`shapes`), le symbole de son annotation (`glyph`) et ses suites (`children`, la "
+        "cases (`shapes`), le symbole de son annotation (`glyph`), le nom de la position dans la table "
+        "d'ouvertures (`opening`, `null` si elle ne la connaît pas), les chapitres d'étude dont "
+        "la ligne finit sur ce coup (`chapters`) et ses suites (`children`, la "
         "principale d'abord). `avoid` : un coup du camp du répertoire marqué `$2`, `$4` ou `$6`, "
         "gardé comme contre-exemple et jamais demandé en révision. Rien n'est jugé, la révision "
         "n'est pas touchée. Version dans l'en-tête `ETag`. 404 si la couleur est vide.",
@@ -105,8 +111,8 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
     ("get", _CHAPTERS): (
         "Les lignes d'une couleur de mon répertoire",
         "Pour le coach (#407) : chaque ligne du départ à une fin de ligne, ses coups numérotés, "
-        "le commentaire où elle se termine (`end_comment` : le nom d'un chapitre d'étude, posé "
-        "là à l'import) et, parmi ses positions où c'est au joueur, combien sont `new`, `due`, "
+        "le commentaire où elle se termine (`end_comment`), le titre du chapitre d'étude qui "
+        "finit là (`chapters`, rangé à l'import en balise `[%chapter …]`), son nom d'ouverture (`opening`) et, parmi ses positions où c'est au joueur, combien sont `new`, `due`, "
         "`waiting`, `mastered` ; `review`, la file de la couleur. 200 lignes au plus "
         "(`truncated`). Jumeau de l'outil MCP `chess_list_repertoire_chapters`.",
         _TAG,
@@ -116,7 +122,8 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "Paramètre `fen`. Pour le coach (#407) : les commentaires de la position, les coups qui "
         "la suivent (`role` : `repertoire`, `avoid` = contre-exemple du joueur, `reply`, `trap` "
         "= erreur adverse que la ligne punit), l'état de révision (`review`, `null` si la "
-        "position n'est pas demandée) et les structures de pions avec leurs plans types. Une "
+        "position n'est pas demandée), le nom d'ouverture (`opening`), les chapitres d'étude des lignes qui y passent "
+        "(`chapters`) et les structures de pions avec leurs plans types. Une "
         "position atteinte par plusieurs ordres de coups les réunit (`transpositions`) ; hors "
         "du répertoire, `in_repertoire` est faux et les structures restent. FEN illisible : 422. "
         "Jumeau de l'outil MCP `chess_explain_repertoire_position`.",
@@ -217,130 +224,8 @@ _JUDGED = _obj(
     ["right", "expected", "outcome", "status", "streak", "needed", "tried"],
 )
 
-_NODE_KEYS = ["san", "uci", "fen", "comment", "shapes", "glyph", "avoid", "children"]
-_COUNTS = {k: {"type": "integer"} for k in ("positions", "new", "due", "waiting", "mastered")}
-_LINE_KEYS = ["moves", "plies", "end_comment", "positions", "new", "due", "waiting", "mastered"]
-_STATUS = {"type": ["string", "null"], "enum": ["new", "due", "waiting", "mastered", None]}
-_ROLE = {"type": "string", "enum": ["repertoire", "avoid", "reply", "trap"]}
-_STRUCTURE = _obj(
-    {
-        "key": {"type": "string"},
-        "name": {"type": "string"},
-        "owner": _COLOR,
-        "plans": _obj(
-            {c: {"type": "array", "items": {"type": "string"}} for c in ("white", "black")},
-            ["white", "black"],
-        ),
-    },
-    ["key", "name", "owner", "plans"],
-)
-
 SCHEMAS: dict[str, dict] = {
-    "RepertoireChapters": _obj(
-        {
-            "color": _COLOR,
-            "review": _obj(
-                {
-                    "color": _COLOR,
-                    "version": {"type": "string"},
-                    "positions": {"type": "integer"},
-                    **{k: {"type": "integer"} for k in ("new", "due", "waiting", "mastered")},
-                    "up_to_date": {"type": "boolean"},
-                    "next_due": {"type": ["string", "null"], "format": "date"},
-                },
-                [
-                    "color",
-                    "version",
-                    "positions",
-                    "new",
-                    "due",
-                    "waiting",
-                    "mastered",
-                    "up_to_date",
-                    "next_due",
-                ],
-            ),
-            "lines": {
-                "type": "array",
-                "items": _obj(
-                    {
-                        "moves": {"type": "string", "description": "« 1. e4 c6 2. d4 d5 … »"},
-                        "plies": {"type": "integer"},
-                        "end_comment": {"type": "string"},
-                        **_COUNTS,
-                    },
-                    _LINE_KEYS,
-                ),
-            },
-            "truncated": {"type": "boolean"},
-        },
-        ["color", "review", "lines", "truncated"],
-    ),
-    "RepertoireExplain": _obj(
-        {
-            "color": _COLOR,
-            "fen": {"type": "string"},
-            "in_repertoire": {"type": "boolean"},
-            "transpositions": {"type": "integer"},
-            "player_to_move": {"type": "boolean"},
-            "comments": {"type": "array", "items": {"type": "string"}},
-            "moves": {
-                "type": "array",
-                "items": _obj(
-                    {
-                        "san": {"type": "string"},
-                        "uci": {"type": "string"},
-                        "glyph": {"type": "string"},
-                        "role": _ROLE,
-                        "comment": {"type": "string"},
-                    },
-                    ["san", "uci", "glyph", "role", "comment"],
-                ),
-            },
-            "review": _STATUS,
-            "structures": {"type": "array", "items": _STRUCTURE},
-        },
-        [
-            "color",
-            "fen",
-            "in_repertoire",
-            "transpositions",
-            "player_to_move",
-            "comments",
-            "moves",
-            "review",
-            "structures",
-        ],
-    ),
-    "RepertoireNode": _obj(
-        {
-            "san": {"type": "string"},
-            "uci": {"type": "string"},
-            "fen": {"type": "string", "description": "la position après le coup"},
-            "comment": {"type": "string", "description": "sans les balises `[%…]`"},
-            "shapes": {"type": "array", "items": ref("Shape")},
-            "glyph": {"type": "string", "description": "`!`, `?`, `!!`, `??`, `!?`, `?!` ou vide"},
-            "avoid": {"type": "boolean", "description": "contre-exemple du camp du répertoire"},
-            "children": {"type": "array", "items": ref("RepertoireNode")},
-        },
-        _NODE_KEYS,
-    ),
-    "RepertoireTree": _obj(
-        {
-            "color": _COLOR,
-            "version": {"type": "string"},
-            "tree": _obj(
-                {
-                    "fen": {"type": "string", "description": "la position de départ"},
-                    "comment": {"type": "string"},
-                    "shapes": {"type": "array", "items": ref("Shape")},
-                    "children": {"type": "array", "items": ref("RepertoireNode")},
-                },
-                ["fen", "comment", "shapes", "children"],
-            ),
-        },
-        ["color", "version", "tree"],
-    ),
+    **READ_SCHEMAS,
     "RepertoireSummary": _obj(_SUMMARY, _SUMMARY_KEYS),
     "Repertoire": _obj(
         {
@@ -388,8 +273,16 @@ SCHEMAS: dict[str, dict] = {
             "played": {"anyOf": [_MOVE, {"type": "null"}]},
             "reply": {"anyOf": [_MOVE, {"type": "null"}]},
             "end": {"type": "boolean", "description": "plus rien à demander sur cette ligne"},
+            "opening": {
+                **OPENING,
+                "description": "le nom de la ligne une fois `played` et `reply` joués",
+            },
+            "chapters": {
+                **CHAPTERS,
+                "description": "les chapitres d'étude des lignes encore devant",
+            },
         },
-        ["judged", "played", "reply", "end"],
+        ["judged", "played", "reply", "end", "opening", "chapters"],
     ),
     "RepertoireDeleted": _obj(
         {"player": {"type": "string"}, "color": _COLOR, "deleted": {"type": "boolean"}},

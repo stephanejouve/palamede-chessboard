@@ -45,9 +45,24 @@ function readOptions(node) {
     + escapeHtml(c.san + c.glyph) + (c.avoid ? ' ✗' : '') + '</button>').join('');
 }
 
+// The line's name : the last position up to the one shown the table knows.
+function readOpening() {
+  let found = null;
+  for (const p of POS.slice(0, idx + 1)) found = p.node.opening || found;
+  return found;
+}
+
+// The study chapters of the lines still ahead of ``node`` : its own and below.
+function readChapters(node) {
+  const found = new Set(node.chapters);
+  for (const child of node.children) readChapters(child).forEach(name => found.add(name));
+  return [...found];
+}
+
 function readHtml() {
   const here = POS[idx];
-  const title = '<span class="drill-title">Lecture · ' + SIDE_NAMES[REP_READ.color] + '</span>';
+  const title = '<span class="drill-title">Lecture · ' + SIDE_NAMES[REP_READ.color] + '</span>'
+    + openingHtml(readOpening(), readChapters(here.node));
   const avoid = here.avoid
     ? '<span class="drill-note err">Contre-exemple : ce coup est à éviter, la révision ne le demande jamais.</span>' : '';
   const said = here.comment ? '<span class="drill-note">' + escapeHtml(here.comment) + '</span>' : '';
