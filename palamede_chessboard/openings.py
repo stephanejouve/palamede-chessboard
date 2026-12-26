@@ -49,6 +49,20 @@ def last_named(epds: Iterable[str]) -> dict | None:
     return name
 
 
+def along(fens: Iterable[str]) -> list[dict | None]:
+    """The name of the line up to each position of ``fens`` : the page's trail, ply by ply.
+
+    Raises:
+        ValueError: a FEN is not a position.
+    """
+    names: list[dict | None] = []
+    name = None
+    for fen in fens:
+        name = named(chess.Board(fen).epd()) or name
+        names.append(name)
+    return names
+
+
 def of_board(board: chess.Board) -> dict | None:
     """The name of the line ``board`` was played along (its move stack), from its root."""
     replay = board.root()

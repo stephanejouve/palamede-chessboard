@@ -27,6 +27,7 @@ from palamede_chessboard.viewer.app import build_app
 from palamede_chessboard.viewer.models import VIEWER_ROLES
 from palamede_chessboard.viewer.openapi_annotations import SCHEMAS as ANNOTATIONS_SCHEMAS
 from palamede_chessboard.viewer.openapi_imports import SCHEMAS as IMPORTS_SCHEMAS
+from palamede_chessboard.viewer.openapi_openings import SCHEMAS as OPENINGS_SCHEMAS
 from palamede_chessboard.viewer.openapi_repertoire import SCHEMAS as REPERTOIRE_SCHEMAS
 from palamede_chessboard.viewer.openapi_routes import (
     CONDITIONAL,
@@ -117,6 +118,7 @@ def build_spec() -> dict:
     schemas.update(SCHEMAS)
     schemas.update(REPERTOIRE_SCHEMAS)
     schemas.update(ANNOTATIONS_SCHEMAS)
+    schemas.update(OPENINGS_SCHEMAS)
     schemas.update(IMPORTS_SCHEMAS)
     # rated is checked by hand in new_game (a strict bool) : the model says object.
     schemas["NewGamePayload"]["properties"]["rated"] = {

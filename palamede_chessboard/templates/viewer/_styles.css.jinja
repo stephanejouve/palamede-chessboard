@@ -173,6 +173,10 @@
   .copy-line { font-size: 12px; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
   .copy-note { color: var(--text-muted); overflow-wrap: anywhere; }
   .moves { padding: 12px; background: var(--surface-2); border-radius: 8px; font-size: 13px; line-height: 1.9; max-height: 200px; overflow-y: auto; }
+  .opening-trail { padding: 8px 12px; background: var(--surface-2); border-radius: 8px; font-size: 13px; margin-top: 10px; display: flex; flex-direction: column; gap: 2px; }
+  .opening-trail[hidden] { display: none; }  /* display:flex above would beat the attribute */
+  .opening-trail .opening-name { font-weight: 600; }
+  .opening-trail .opening-chapter { color: var(--text-muted); font-style: italic; }
   .commentary { padding: 12px; background: var(--surface-2); border-radius: 8px; font-size: 13px; line-height: 1.5; max-height: 280px; overflow-y: auto; margin-top: 10px; }
   .commentary h3, .engine h3 { margin: 0 0 8px 0; font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
   .commentary .entry { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
@@ -231,8 +235,6 @@
   .drill-band[hidden] { display: none; }  /* display:flex above would beat the attribute */
   .drill-band .drill-title { font-weight: 600; width: 100%; }
   .drill-band .drill-note { width: 100%; }
-  .drill-band .drill-opening { width: 100%; color: var(--text-muted); }
-  .drill-band .drill-chapter { width: 100%; color: var(--text-muted); font-style: italic; }
   .drill-band .drill-note.err { color: var(--warning); }
   .drill-band .drill-ok { color: var(--accent); font-weight: 600; width: 100%; }
   .drill-band .drill-progress { width: 100%; }

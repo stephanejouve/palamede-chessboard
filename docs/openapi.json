@@ -5470,6 +5470,48 @@
           }
         ]
       }
+    },
+    "/api/openings": {
+      "post": {
+        "tags": [
+          "analyse"
+        ],
+        "summary": "Nommer l'ouverture le long d'une ligne",
+        "operationId": "openings_along_api_openings_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpeningsPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Openings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Corps `{fens}` : les positions de la ligne montrée, dans l'ordre (401 au plus, FEN de 120 caractères au plus). Réponse `openings` : pour chacune, le code ECO et le nom de la ligne jusqu'à elle, c'est-à-dire de la dernière position que la table d'ouvertures Lichess (CC0) connaît ; `null` tant qu'aucune. Le fil d'Ariane permanent du viewer (#147). Public : rien n'est rangé ni lu d'une partie. FEN illisible : 422."
+      }
     }
   },
   "components": {
@@ -5787,6 +5829,26 @@
         ],
         "title": "NewGamePayload",
         "description": "Body of ``POST /api/games``. ``rated`` is checked by hand : strict bool."
+      },
+      "OpeningsPayload": {
+        "properties": {
+          "fens": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 401,
+            "minItems": 1,
+            "title": "Fens"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fens"
+        ],
+        "title": "OpeningsPayload",
+        "description": "Body of ``POST /api/openings`` ; any other field is refused (422)."
       },
       "Proof": {
         "properties": {
@@ -7984,6 +8046,42 @@
         "required": [
           "game_id",
           "annotations"
+        ]
+      },
+      "Openings": {
+        "type": "object",
+        "properties": {
+          "openings": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "eco": {
+                      "type": "string",
+                      "description": "« B12 »"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "en anglais, tel que la table le donne : « Caro-Kann Defense: Advance Variation »"
+                    }
+                  },
+                  "required": [
+                    "eco",
+                    "name"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "une entrée par FEN envoyée, dans le même ordre"
+          }
+        },
+        "required": [
+          "openings"
         ]
       },
       "ImportedGame": {

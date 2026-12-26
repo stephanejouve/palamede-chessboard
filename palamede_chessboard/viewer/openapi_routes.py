@@ -10,6 +10,7 @@ from palamede_chessboard.viewer import openapi_accounts as accounts
 from palamede_chessboard.viewer import openapi_admin as admin
 from palamede_chessboard.viewer import openapi_annotations as coach_shapes
 from palamede_chessboard.viewer import openapi_imports as imports
+from palamede_chessboard.viewer import openapi_openings as opening_trail
 from palamede_chessboard.viewer import openapi_repertoire as repertoire
 
 SERVER = "https://chess.alliancejr.eu"
@@ -312,6 +313,12 @@ DOCS |= coach_shapes.DOCS
 OK_SCHEMAS |= coach_shapes.OK_SCHEMAS
 EXTRA_ERRORS |= coach_shapes.EXTRA_ERRORS
 NO_403 |= coach_shapes.NO_403
+# The opening's trail along a line (#147), public.
+TOKEN_ROUTES |= opening_trail.TOKEN_ROUTES
+DOCS |= opening_trail.DOCS
+OK_SCHEMAS |= opening_trail.OK_SCHEMAS
+EXTRA_ERRORS |= opening_trail.EXTRA_ERRORS
+NO_403 |= opening_trail.NO_403
 
 # The import routes (#376), annotated apart too.
 TOKEN_ROUTES |= imports.TOKEN_ROUTES
