@@ -41,6 +41,13 @@ function fenMoveNo(fen) { return (fen && parseInt(fen.split(' ')[5], 10)) || 1; 
 function list() {
   const m = document.getElementById('moves');
   m.innerHTML = '';
+  // The repertoire read : the whole tree, variations and badges (#147, step 3).
+  if (REP_READ) {
+    m.innerHTML = variationTreeHtml(REP_READ.tree, readPath().join('.'));
+    const here = m.querySelector('.mv.act');
+    if (here) here.scrollIntoView({block: 'nearest'});
+    return;
+  }
   // A training shows nothing past the position to answer (#376).
   const lastShown = DRILL ? idx : POS.length - 1;
   for (let k = 1; k <= lastShown; k++) {

@@ -1,0 +1,56 @@
+// The variation tree (#147, step 3) : the repertoire's tree as notation, in
+// the moves panel while it is read (#407). The main line in bold ; each
+// alternative right after the move it replaces, indented, with its own line
+// and its own alternatives nested ; badges on the moves to avoid (the
+// repertoire side's ?, ?? and ?!, never asked in a review) and on the
+// opponent's mistakes the line punishes. A move clicked is the position shown.
+// A pure function of the tree (variationTreeHtml) : the layout of step 4
+// moves it to the « Étude » tab as it is.
+const VT_BAD = new Set(['?', '??', '?!']);
+const VT_AVOID = '<span class="vt-badge avoid" title="Contre-exemple : jamais demandé en révision">⚠ à éviter</span>';
+const VT_TRAP = '<span class="vt-badge trap" title="Erreur adverse : la ligne la punit">piège</span>';
+
+// One move of the tree : its number when due, the move, its badge.
+// ``numbered`` : a Black move opening a line (or resuming one) shows « N… ».
+function vtMove(parent, child, path, numbered, active) {
+  const no = fenMoveNo(parent.fen);
+  const num = fenTurn(parent.fen) === 'w' ? no + '.' : (numbered ? no + '...' : '');
+  const key = path.join('.');
+  const badge = child.avoid ? VT_AVOID : (VT_BAD.has(child.glyph) ? VT_TRAP : '');
+  return (num ? '<span class="num">' + num + '</span>' : '')
+    + '<button type="button" class="mv' + (key === active ? ' act' : '') + (child.avoid ? ' avoid' : '')
+    + '" data-vt="' + key + '">' + escapeHtml(child.san + child.glyph) + '</button>' + badge;
+}
+
+// The line from ``node`` along its first children ; after each move, the
+// other children of the same position, each a block of its own.
+function vtLine(node, path, active, numbered) {
+  let html = '';
+  while (node.children.length) {
+    const [main, ...others] = node.children;
+    html += vtMove(node, main, path.concat(0), numbered, active);
+    numbered = false;
+    for (let k = 1; k <= others.length; k++) {
+      const alt = node.children[k], at = path.concat(k);
+      html += '<div class="vt-var">' + vtMove(node, alt, at, true, active) + vtLine(alt, at, active, false) + '</div>';
+      numbered = true;  // the main line resumes after a block : « N… » again
+    }
+    node = main; path = path.concat(0);
+  }
+  return html;
+}
+
+// The whole tree ; ``active`` : the path (child indexes joined by « . ») shown.
+function variationTreeHtml(root, active) {
+  return '<div class="vt-main">' + vtLine(root, [], active, true) + '</div>';
+}
+
+// A move of the tree clicked : the line through it, the board on it.
+document.getElementById('moves').addEventListener('click', ev => {
+  const button = ev.target.closest('[data-vt]');
+  if (!button || !REP_READ) return;
+  const path = button.dataset.vt.split('.').map(Number);
+  readLine(path);
+  idx = path.length; userPinned = true;
+  draw(); list(); upd();
+});
