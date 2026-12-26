@@ -72,6 +72,21 @@ def test_explain_a_position(client: TestClient, tokens: dict, stored: None) -> N
     assert body["review"] == "new" and body["in_repertoire"] is True
 
 
+def test_explain_without_a_repertoire_is_404_never_422(
+    client: TestClient, tokens: dict, stored: None
+) -> None:
+    # A valid FEN, no repertoire for this player or colour : 404 (NotFound is a ValueError).
+    assert (
+        client.get(_explain(chess.STARTING_FEN), headers=_auth(tokens["leader"])).status_code == 404
+    )
+    black = "/api/me/repertoire/black/explain?fen=" + quote(chess.STARTING_FEN)
+    assert client.get(black, headers=_auth(tokens["stephane"])).status_code == 404
+
+
+def test_a_fen_past_the_bound_is_422(client: TestClient, tokens: dict, stored: None) -> None:
+    assert client.get(_explain("x" * 121), headers=_auth(tokens["stephane"])).status_code == 422
+
+
 def test_an_unreadable_fen_is_422(client: TestClient, tokens: dict, stored: None) -> None:
     r = client.get(_explain("pas une position"), headers=_auth(tokens["stephane"]))
     assert r.status_code == 422 and "FEN illisible" in r.json()["detail"]

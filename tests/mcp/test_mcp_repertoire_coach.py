@@ -84,3 +84,28 @@ async def test_explain_and_its_refusals(tokens, as_token) -> None:
     assert bad["code"] == "INVALID_FEN"
     colour = await _call("chess_list_repertoire_chapters", {"color": "green"})
     assert colour["code"] == "INVALID_COLOR"
+
+
+async def test_explain_without_a_repertoire_is_not_found_never_an_invalid_fen(
+    tokens, as_token
+) -> None:
+    # A valid FEN, no repertoire : NotFound is a ValueError, so the order of the
+    # handler's except clauses decides between NOT_FOUND and INVALID_FEN (Admin, #412).
+    as_token(tokens["leader"])
+    got = await _call(
+        "chess_explain_repertoire_position", {"color": "white", "fen": chess.STARTING_FEN}
+    )
+    assert got["status"] == "error" and got["code"] == "NOT_FOUND"
+    as_token(tokens["stephane"])
+    black = await _call(
+        "chess_explain_repertoire_position", {"color": "black", "fen": chess.STARTING_FEN}
+    )
+    assert black["code"] == "NOT_FOUND"
+
+
+@pytest.mark.parametrize("fen", ["", "x" * 121, 42, None])
+async def test_explain_bounds_the_fen_as_http_does(tokens, as_token, fen) -> None:
+    as_token(tokens["stephane"])
+    arguments = {"color": "white"} if fen is None else {"color": "white", "fen": fen}
+    got = await _call("chess_explain_repertoire_position", arguments)
+    assert got["code"] == "INVALID_FEN"

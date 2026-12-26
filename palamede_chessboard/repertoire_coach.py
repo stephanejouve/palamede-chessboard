@@ -35,6 +35,8 @@ from palamede_chessboard.repertoire_tree import clean, glyph
 
 #: The most lines a list gives : a whole study is a few dozen.
 MAX_LINES = 200
+#: A FEN is under 100 characters ; the bound, the same for HTTP and MCP, keeps a made-up one short.
+FEN_MAX = 120
 
 
 def _game(games_dir: Path, player: str, color: str) -> chess.pgn.Game:

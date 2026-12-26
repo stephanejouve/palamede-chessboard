@@ -21,9 +21,6 @@ from palamede_chessboard.viewer.models import _games_dir
 from palamede_chessboard.viewer.routers.players import player_of_token
 from palamede_chessboard.viewer.routers.repertoire import Color, _etag, _refused
 
-#: A FEN is under 100 characters ; the bound keeps a made-up one short.
-FEN_MAX = 120
-
 
 def build_repertoire_read_router() -> APIRouter:
     """Return the repertoire-reading ``APIRouter`` ready to mount on ``build_app``."""
@@ -51,7 +48,9 @@ def build_repertoire_read_router() -> APIRouter:
 
     @router.get("/api/me/repertoire/{color}/explain")
     def my_repertoire_explain(
-        color: Color, request: Request, fen: str = Query(min_length=1, max_length=FEN_MAX)
+        color: Color,
+        request: Request,
+        fen: str = Query(min_length=1, max_length=repertoire_coach.FEN_MAX),
     ) -> dict:
         who = player_of_token(request)["player"]
         try:

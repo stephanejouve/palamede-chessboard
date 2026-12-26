@@ -56,11 +56,10 @@ async def _handle_chess_explain_repertoire_position(arguments: dict, games_dir: 
     if color is None or who is None:
         return {"status": "error", "code": "INVALID_COLOR", "reason": "color : white ou black"}
     fen = arguments.get("fen")
+    if not isinstance(fen, str) or not 0 < len(fen) <= repertoire_coach.FEN_MAX:
+        return {"status": "error", "code": "INVALID_FEN", "reason": "FEN illisible"}
     try:
-        return {
-            "status": "ok",
-            **repertoire_coach.explain(games_dir, who, color, fen if isinstance(fen, str) else ""),
-        }
+        return {"status": "ok", **repertoire_coach.explain(games_dir, who, color, fen)}
     except repertoire.RepertoireError as exc:  # before ValueError : it is one
         return {"status": "error", "code": "NOT_FOUND", "reason": str(exc)}
     except ValueError:
