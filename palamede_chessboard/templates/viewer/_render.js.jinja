@@ -84,6 +84,7 @@ function upd() {
   renderComments();
   renderCaptures(POS[idx] && POS[idx].fen);
   if (REP_READ) renderRead();  // the band follows the position shown (#407)
+  renderCopyLine();  // « Copier la ligne » once there is a move, gone on an empty board
 }
 
 // Initial piece counts per side (standard chess start) — fallback only :

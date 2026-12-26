@@ -1,0 +1,64 @@
+// « Copier la ligne » (Stéphane's feedback, 26/12) : the line shown, as PGN
+// movetext numbered as in the list (« 1. e4 c6 2. d4 d5 »), put on the
+// clipboard to paste elsewhere (Lichess, a study, a message). The list is
+// made of buttons : selecting it gave no clean PGN. For a game, a review,
+// the repertoire read or an import ; a training copies nothing past the
+// position it asks (#376), like the list.
+const copyBtn = document.getElementById('copy-line');
+const copyNote = document.getElementById('copy-note');
+const COPY_NOTE_MS = 3000;
+
+// The moves of the line, the annotations kept (« f3? » when reading the
+// repertoire) ; the result once the game is over.
+function lineText() {
+  const last = DRILL ? idx : POS.length - 1;
+  const out = [];
+  for (let k = 1; k <= last; k++) {
+    const no = fenMoveNo(POS[k - 1].fen);
+    if (POS[k].color === 'w') out.push(no + '. ' + POS[k].san);
+    else out.push((k === 1 ? no + '... ' : '') + POS[k].san);
+  }
+  if (out.length && lastResult !== '*' && !DRILL && !REVIEW) out.push(lastResult);
+  return out.join(' ');
+}
+
+// Without the clipboard API (an old browser, a page not served over https) :
+// a hidden text area, selected and copied.
+function copyByHand(text) {
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+  area.remove();
+  return ok;
+}
+
+// Copied, it says so a moment ; refused both ways, the line is shown to be
+// selected by hand rather than lost.
+async function copyLine() {
+  const text = lineText();
+  if (!text) return;
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch (_) {
+    ok = copyByHand(text);
+  }
+  copyNote.textContent = ok ? 'Ligne copiée.' : 'Copie refusée par le navigateur : ' + text;
+  if (ok) setTimeout(() => { if (copyNote.textContent === 'Ligne copiée.') copyNote.textContent = ''; }, COPY_NOTE_MS);
+}
+
+// Called by upd() : the button shows as soon as there is a move to copy,
+// and goes with the moves (a game closed clears the list without list()).
+function renderCopyLine() {
+  copyBtn.hidden = (DRILL ? idx : POS.length - 1) < 1;
+  if (copyBtn.hidden) copyNote.textContent = '';
+}
+
+copyBtn.addEventListener('click', copyLine);
