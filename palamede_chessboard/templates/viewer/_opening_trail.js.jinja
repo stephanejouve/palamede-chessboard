@@ -1,0 +1,60 @@
+// The opening's trail (#147, step 2) : permanent, above the comments, for
+// every board shown — a game live or imported, a review, a read. ECO ·
+// opening › variation › sub-variation (Lichess's table, server side), then,
+// in a review or a read, the study chapters of the lines still ahead (the
+// PGN's own titles), fewer as the line goes deeper.
+const openingTrail = document.getElementById('opening-trail');
+const OPENING_CHAPTERS_SHOWN = 3;
+// A game's names ply by ply, for the line they were asked for (POST /api/openings).
+let GAME_OPENINGS = { key: '', names: [] };
+// The most positions a request names (the server's bound) : beyond, no name.
+const OPENINGS_MAX_FENS = 401;
+
+function openingHtml(o, chapters) {
+  const trail = o ? '<span class="opening-name" title="Nom de la ligne (table d\'ouvertures Lichess)">'
+    + escapeHtml(o.eco) + ' · ' + o.name.split(/: |, /).map(escapeHtml).join(' › ') + '</span>' : '';
+  const names = chapters || [];
+  if (!names.length) return trail;
+  const more = names.length > OPENING_CHAPTERS_SHOWN ? ' …' : '';
+  return trail + '<span class="opening-chapter">' + (names.length > 1 ? 'Chapitres : ' : 'Chapitre : ')
+    + names.slice(0, OPENING_CHAPTERS_SHOWN).map(escapeHtml).join(' · ') + more + '</span>';
+}
+
+// The line's opening and chapters at the position shown, whatever the mode.
+function openingHere() {
+  if (REVIEW) return { opening: REVIEW.opening, chapters: REVIEW.chapters };
+  if (REP_READ && POS[idx]) return { opening: readOpening(), chapters: readChapters(POS[idx].node) };
+  return { opening: gameOpening(), chapters: [] };
+}
+
+// A game's name at the position shown : asked once per line, then kept.
+function gameOpening() {
+  if (POS.length < 2) return null;
+  const key = POS.map(p => p.fen).join('|');
+  if (key !== GAME_OPENINGS.key) {
+    GAME_OPENINGS = { key, names: [] };
+    fetchOpenings(key, POS.slice(0, OPENINGS_MAX_FENS).map(p => p.fen));
+  }
+  return GAME_OPENINGS.names[idx] || null;
+}
+
+async function fetchOpenings(key, fens) {
+  let names = [];
+  try {
+    const r = await fetch('/api/openings', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fens }),
+    });
+    if (r.ok) names = (await r.json()).openings;
+  } catch (e) { /* no trail : the page goes on without it */ }
+  if (GAME_OPENINGS.key !== key) return;  // another line shown meanwhile
+  GAME_OPENINGS.names = names;
+  renderOpeningTrail();
+}
+
+// Called by upd() and renderReview() : the trail follows the position shown.
+function renderOpeningTrail() {
+  const here = openingHere();
+  const html = openingHtml(here.opening, here.chapters);
+  openingTrail.hidden = !html;
+  openingTrail.innerHTML = html;
+}

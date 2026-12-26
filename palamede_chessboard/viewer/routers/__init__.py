@@ -14,6 +14,7 @@ See each submodule for details :
 * :mod:`palamede_chessboard.viewer.routers.repertoire` — the player's opening repertoire (#373).
 * :mod:`palamede_chessboard.viewer.routers.imports` — games imported from elsewhere (#376).
 * :mod:`palamede_chessboard.viewer.routers.annotations` — a coach's shapes on the board (#395).
+* :mod:`palamede_chessboard.viewer.routers.openings` — the opening's name along a line (#147).
 """
 
 from palamede_chessboard.viewer.routers.admin import build_admin_router
@@ -24,6 +25,7 @@ from palamede_chessboard.viewer.routers.elo import build_elo_router
 from palamede_chessboard.viewer.routers.games import build_games_router
 from palamede_chessboard.viewer.routers.imports import build_imports_router
 from palamede_chessboard.viewer.routers.lessons import build_lessons_router
+from palamede_chessboard.viewer.routers.openings import build_openings_router
 from palamede_chessboard.viewer.routers.players import build_players_router
 from palamede_chessboard.viewer.routers.positions import build_positions_router
 from palamede_chessboard.viewer.routers.realtime import build_realtime_router
@@ -39,6 +41,7 @@ __all__ = [
     "build_games_router",
     "build_imports_router",
     "build_lessons_router",
+    "build_openings_router",
     "build_players_router",
     "build_positions_router",
     "build_realtime_router",

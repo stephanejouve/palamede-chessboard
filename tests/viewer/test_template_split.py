@@ -23,6 +23,7 @@ MARKERS = {
     "_drill.js": "async function drillStep(uci, settle",
     "_repertoire.js": "function startReview(color)",
     "_rep_read.js": "async function startRead(color)",
+    "_opening_trail.js": "function renderOpeningTrail()",
     "_copy_line.js": "async function copyLine()",
     "_play.js": "async function playGameMove(uci)",
     "_chessconnect.js": "window.chessconnectAdapter = {",

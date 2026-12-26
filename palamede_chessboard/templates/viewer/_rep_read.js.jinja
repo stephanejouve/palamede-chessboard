@@ -61,8 +61,7 @@ function readChapters(node) {
 
 function readHtml() {
   const here = POS[idx];
-  const title = '<span class="drill-title">Lecture · ' + SIDE_NAMES[REP_READ.color] + '</span>'
-    + openingHtml(readOpening(), readChapters(here.node));
+  const title = '<span class="drill-title">Lecture · ' + SIDE_NAMES[REP_READ.color] + '</span>';
   const avoid = here.avoid
     ? '<span class="drill-note err">Contre-exemple : ce coup est à éviter, la révision ne le demande jamais.</span>' : '';
   const said = here.comment ? '<span class="drill-note">' + escapeHtml(here.comment) + '</span>' : '';

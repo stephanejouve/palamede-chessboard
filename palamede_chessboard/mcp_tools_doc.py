@@ -94,6 +94,10 @@ ROUTES_WITHOUT_TOOL: dict[tuple[str, str], str] = {
     ("get", "/api/board.svg"): _SVG,
     ("get", "/api/piece.svg"): _SVG,
     ("get", "/api/health"): "Santé HTTP du viewer ; le serveur MCP répond sur /healthz.",
+    ("post", "/api/openings"): (
+        "Fil d'Ariane de la page (#147) ; un agent lit le nom de l'ouverture dans "
+        "chess_explain_repertoire_position ou le PGN."
+    ),
     ("get", "/api/games/{game_id}/stream"): (
         "Server-Sent Events ; le MCP est en requête-réponse, un agent relit chess_view_state."
     ),

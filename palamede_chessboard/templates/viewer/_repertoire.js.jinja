@@ -132,22 +132,6 @@ async function deleteRepertoire(color) {
 
 // -- the review on the board ---------------------------------------------------
 
-// Where the moves asked stand, for the review and the read alike : the
-// opening as a trail, ECO · opening › variation › sub-variation (server's
-// ``opening``, Lichess's table), then the study chapters of the lines still
-// ahead (``chapters``, the PGN's own titles), fewer as the line goes deeper.
-const OPENING_CHAPTERS_SHOWN = 3;
-
-function openingHtml(o, chapters) {
-  const trail = o ? '<span class="drill-opening" title="Nom de la ligne (table d\'ouvertures Lichess)">'
-    + escapeHtml(o.eco) + ' · ' + o.name.split(/: |, /).map(escapeHtml).join(' › ') + '</span>' : '';
-  const names = chapters || [];
-  if (!names.length) return trail;
-  const more = names.length > OPENING_CHAPTERS_SHOWN ? ' …' : '';
-  return trail + '<span class="drill-chapter">' + (names.length > 1 ? 'Chapitres : ' : 'Chapitre : ')
-    + names.slice(0, OPENING_CHAPTERS_SHOWN).map(escapeHtml).join(' · ') + more + '</span>';
-}
-
 function reviewPlayable() {
   if (!REVIEW || REVIEW.busy || REVIEW.done || idx !== POS.length - 1) return false;
   return fenTurn(POS[idx].fen) === REVIEW.color[0];
@@ -165,7 +149,7 @@ const REVIEW_RETRIED = 'Juste. Le raté reste compté : cette position revient d
 
 function reviewHtml(r) {
   const head = '<span class="drill-title">Révision · ' + SIDE_NAMES[r.color] + ' · justes ' + r.right
-    + ' · ratés ' + r.wrong + '</span>' + openingHtml(r.opening, r.chapters);
+    + ' · ratés ' + r.wrong + '</span>';
   const said = r.note ? '<span class="drill-note' + (r.error ? ' err' : '') + '">' + escapeHtml(r.note) + '</span>' : '';
   const ask = !r.done && reviewPlayable() ? '<span class="drill-note">À vous : le coup des ' + SIDE_NAMES[r.color] + '.</span>' : '';
   const end = r.done ? '<span class="drill-ok">Fin de la ligne.</span>' : '';
@@ -177,6 +161,7 @@ function reviewHtml(r) {
 function renderReview() {
   reviewBand.hidden = !REVIEW;
   if (REVIEW) reviewBand.innerHTML = reviewHtml(REVIEW);
+  renderOpeningTrail();  // the line's name lives in the trail, above the comments (#147)
 }
 
 function reviewPush(move) {
