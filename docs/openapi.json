@@ -5295,6 +5295,181 @@
           }
         ]
       }
+    },
+    "/api/me/repertoire/{color}/chapters": {
+      "get": {
+        "tags": [
+          "joueurs"
+        ],
+        "summary": "Les lignes d'une couleur de mon répertoire",
+        "operationId": "my_repertoire_chapters_api_me_repertoire__color__chapters_get",
+        "parameters": [
+          {
+            "name": "color",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "white",
+                "black"
+              ],
+              "type": "string",
+              "title": "Color"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepertoireChapters"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, révoqué ou inconnu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Partie ou ressource introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registre, données ou moteur indisponibles côté serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Pour le coach (#407) : chaque ligne du départ à une fin de ligne, ses coups numérotés, le commentaire où elle se termine (`end_comment` : le nom d'un chapitre d'étude, posé là à l'import) et, parmi ses positions où c'est au joueur, combien sont `new`, `due`, `waiting`, `mastered` ; `review`, la file de la couleur. 200 lignes au plus (`truncated`). Jumeau de l'outil MCP `chess_list_repertoire_chapters`.",
+        "security": [
+          {
+            "jetonJoueur": []
+          }
+        ]
+      }
+    },
+    "/api/me/repertoire/{color}/explain": {
+      "get": {
+        "tags": [
+          "joueurs"
+        ],
+        "summary": "Ce que mon répertoire dit d'une position",
+        "operationId": "my_repertoire_explain_api_me_repertoire__color__explain_get",
+        "parameters": [
+          {
+            "name": "color",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "white",
+                "black"
+              ],
+              "type": "string",
+              "title": "Color"
+            }
+          },
+          {
+            "name": "fen",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "title": "Fen"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepertoireExplain"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, révoqué ou inconnu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Partie ou ressource introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registre, données ou moteur indisponibles côté serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Paramètre `fen`. Pour le coach (#407) : les commentaires de la position, les coups qui la suivent (`role` : `repertoire`, `avoid` = contre-exemple du joueur, `reply`, `trap` = erreur adverse que la ligne punit), l'état de révision (`review`, `null` si la position n'est pas demandée) et les structures de pions avec leurs plans types. Une position atteinte par plusieurs ordres de coups les réunit (`transpositions`) ; hors du répertoire, `in_repertoire` est faux et les structures restent. FEN illisible : 422. Jumeau de l'outil MCP `chess_explain_repertoire_position`.",
+        "security": [
+          {
+            "jetonJoueur": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -6885,6 +7060,259 @@
           "status",
           "game_id",
           "state"
+        ]
+      },
+      "RepertoireChapters": {
+        "type": "object",
+        "properties": {
+          "color": {
+            "type": "string",
+            "enum": [
+              "white",
+              "black"
+            ]
+          },
+          "review": {
+            "type": "object",
+            "properties": {
+              "color": {
+                "type": "string",
+                "enum": [
+                  "white",
+                  "black"
+                ]
+              },
+              "version": {
+                "type": "string"
+              },
+              "positions": {
+                "type": "integer"
+              },
+              "new": {
+                "type": "integer"
+              },
+              "due": {
+                "type": "integer"
+              },
+              "waiting": {
+                "type": "integer"
+              },
+              "mastered": {
+                "type": "integer"
+              },
+              "up_to_date": {
+                "type": "boolean"
+              },
+              "next_due": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              }
+            },
+            "required": [
+              "color",
+              "version",
+              "positions",
+              "new",
+              "due",
+              "waiting",
+              "mastered",
+              "up_to_date",
+              "next_due"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "moves": {
+                  "type": "string",
+                  "description": "« 1. e4 c6 2. d4 d5 … »"
+                },
+                "plies": {
+                  "type": "integer"
+                },
+                "end_comment": {
+                  "type": "string"
+                },
+                "positions": {
+                  "type": "integer"
+                },
+                "new": {
+                  "type": "integer"
+                },
+                "due": {
+                  "type": "integer"
+                },
+                "waiting": {
+                  "type": "integer"
+                },
+                "mastered": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "moves",
+                "plies",
+                "end_comment",
+                "positions",
+                "new",
+                "due",
+                "waiting",
+                "mastered"
+              ]
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "color",
+          "review",
+          "lines",
+          "truncated"
+        ]
+      },
+      "RepertoireExplain": {
+        "type": "object",
+        "properties": {
+          "color": {
+            "type": "string",
+            "enum": [
+              "white",
+              "black"
+            ]
+          },
+          "fen": {
+            "type": "string"
+          },
+          "in_repertoire": {
+            "type": "boolean"
+          },
+          "transpositions": {
+            "type": "integer"
+          },
+          "player_to_move": {
+            "type": "boolean"
+          },
+          "comments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "moves": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "san": {
+                  "type": "string"
+                },
+                "uci": {
+                  "type": "string"
+                },
+                "glyph": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "repertoire",
+                    "avoid",
+                    "reply",
+                    "trap"
+                  ]
+                },
+                "comment": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "san",
+                "uci",
+                "glyph",
+                "role",
+                "comment"
+              ]
+            }
+          },
+          "review": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "new",
+              "due",
+              "waiting",
+              "mastered",
+              null
+            ]
+          },
+          "structures": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string",
+                  "enum": [
+                    "white",
+                    "black"
+                  ]
+                },
+                "plans": {
+                  "type": "object",
+                  "properties": {
+                    "white": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "black": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "white",
+                    "black"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "owner",
+                "plans"
+              ]
+            }
+          }
+        },
+        "required": [
+          "color",
+          "fen",
+          "in_repertoire",
+          "transpositions",
+          "player_to_move",
+          "comments",
+          "moves",
+          "review",
+          "structures"
         ]
       },
       "RepertoireNode": {

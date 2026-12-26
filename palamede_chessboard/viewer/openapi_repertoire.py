@@ -10,6 +10,8 @@ _MERGE = "/api/me/repertoire/{color}/merge"
 _REVIEW = "/api/me/repertoire/{color}/review"
 _STEP = "/api/me/repertoire/{color}/review/step"
 _TREE = "/api/me/repertoire/{color}/tree"
+_CHAPTERS = "/api/me/repertoire/{color}/chapters"
+_EXPLAIN = "/api/me/repertoire/{color}/explain"
 _TAG = "joueurs"
 _VERSION = (
     "`If-Match` : la version lue (l'`ETag` de la lecture). Sans elle, 428 quand la couleur "
@@ -25,6 +27,8 @@ TOKEN_ROUTES = {
     ("get", _REVIEW),
     ("post", _STEP),
     ("get", _TREE),
+    ("get", _CHAPTERS),
+    ("get", _EXPLAIN),
 }
 
 #: (summary, description, tag)
@@ -98,10 +102,32 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "n'est pas touchée. Version dans l'en-tête `ETag`. 404 si la couleur est vide.",
         _TAG,
     ),
+    ("get", _CHAPTERS): (
+        "Les lignes d'une couleur de mon répertoire",
+        "Pour le coach (#407) : chaque ligne du départ à une fin de ligne, ses coups numérotés, "
+        "le commentaire où elle se termine (`end_comment` : le nom d'un chapitre d'étude, posé "
+        "là à l'import) et, parmi ses positions où c'est au joueur, combien sont `new`, `due`, "
+        "`waiting`, `mastered` ; `review`, la file de la couleur. 200 lignes au plus "
+        "(`truncated`). Jumeau de l'outil MCP `chess_list_repertoire_chapters`.",
+        _TAG,
+    ),
+    ("get", _EXPLAIN): (
+        "Ce que mon répertoire dit d'une position",
+        "Paramètre `fen`. Pour le coach (#407) : les commentaires de la position, les coups qui "
+        "la suivent (`role` : `repertoire`, `avoid` = contre-exemple du joueur, `reply`, `trap` "
+        "= erreur adverse que la ligne punit), l'état de révision (`review`, `null` si la "
+        "position n'est pas demandée) et les structures de pions avec leurs plans types. Une "
+        "position atteinte par plusieurs ordres de coups les réunit (`transpositions`) ; hors "
+        "du répertoire, `in_repertoire` est faux et les structures restent. FEN illisible : 422. "
+        "Jumeau de l'outil MCP `chess_explain_repertoire_position`.",
+        _TAG,
+    ),
 }
 
 OK_SCHEMAS = {
     ("get", _TREE): "RepertoireTree",
+    ("get", _CHAPTERS): "RepertoireChapters",
+    ("get", _EXPLAIN): "RepertoireExplain",
     ("get", _ALL): "Repertoire",
     ("put", _ONE): "RepertoireWritten",
     ("delete", _ONE): "RepertoireDeleted",
@@ -120,9 +146,18 @@ EXTRA_ERRORS = {
     ("get", _REVIEW): ["404", "422"],
     ("post", _STEP): ["404", "422"],
     ("get", _TREE): ["404", "422"],
+    ("get", _CHAPTERS): ["404", "422"],
+    ("get", _EXPLAIN): ["404", "422"],
 }
 
-NO_403 = {("get", _ALL), ("get", _ONE), ("get", _REVIEW), ("get", _TREE)}
+NO_403 = {
+    ("get", _ALL),
+    ("get", _ONE),
+    ("get", _REVIEW),
+    ("get", _TREE),
+    ("get", _CHAPTERS),
+    ("get", _EXPLAIN),
+}
 
 _COLOR = {"type": "string", "enum": ["white", "black"]}
 _SUMMARY = {
@@ -183,8 +218,100 @@ _JUDGED = _obj(
 )
 
 _NODE_KEYS = ["san", "uci", "fen", "comment", "shapes", "glyph", "avoid", "children"]
+_COUNTS = {k: {"type": "integer"} for k in ("positions", "new", "due", "waiting", "mastered")}
+_LINE_KEYS = ["moves", "plies", "end_comment", "positions", "new", "due", "waiting", "mastered"]
+_STATUS = {"type": ["string", "null"], "enum": ["new", "due", "waiting", "mastered", None]}
+_ROLE = {"type": "string", "enum": ["repertoire", "avoid", "reply", "trap"]}
+_STRUCTURE = _obj(
+    {
+        "key": {"type": "string"},
+        "name": {"type": "string"},
+        "owner": _COLOR,
+        "plans": _obj(
+            {c: {"type": "array", "items": {"type": "string"}} for c in ("white", "black")},
+            ["white", "black"],
+        ),
+    },
+    ["key", "name", "owner", "plans"],
+)
 
 SCHEMAS: dict[str, dict] = {
+    "RepertoireChapters": _obj(
+        {
+            "color": _COLOR,
+            "review": _obj(
+                {
+                    "color": _COLOR,
+                    "version": {"type": "string"},
+                    "positions": {"type": "integer"},
+                    **{k: {"type": "integer"} for k in ("new", "due", "waiting", "mastered")},
+                    "up_to_date": {"type": "boolean"},
+                    "next_due": {"type": ["string", "null"], "format": "date"},
+                },
+                [
+                    "color",
+                    "version",
+                    "positions",
+                    "new",
+                    "due",
+                    "waiting",
+                    "mastered",
+                    "up_to_date",
+                    "next_due",
+                ],
+            ),
+            "lines": {
+                "type": "array",
+                "items": _obj(
+                    {
+                        "moves": {"type": "string", "description": "« 1. e4 c6 2. d4 d5 … »"},
+                        "plies": {"type": "integer"},
+                        "end_comment": {"type": "string"},
+                        **_COUNTS,
+                    },
+                    _LINE_KEYS,
+                ),
+            },
+            "truncated": {"type": "boolean"},
+        },
+        ["color", "review", "lines", "truncated"],
+    ),
+    "RepertoireExplain": _obj(
+        {
+            "color": _COLOR,
+            "fen": {"type": "string"},
+            "in_repertoire": {"type": "boolean"},
+            "transpositions": {"type": "integer"},
+            "player_to_move": {"type": "boolean"},
+            "comments": {"type": "array", "items": {"type": "string"}},
+            "moves": {
+                "type": "array",
+                "items": _obj(
+                    {
+                        "san": {"type": "string"},
+                        "uci": {"type": "string"},
+                        "glyph": {"type": "string"},
+                        "role": _ROLE,
+                        "comment": {"type": "string"},
+                    },
+                    ["san", "uci", "glyph", "role", "comment"],
+                ),
+            },
+            "review": _STATUS,
+            "structures": {"type": "array", "items": _STRUCTURE},
+        },
+        [
+            "color",
+            "fen",
+            "in_repertoire",
+            "transpositions",
+            "player_to_move",
+            "comments",
+            "moves",
+            "review",
+            "structures",
+        ],
+    ),
     "RepertoireNode": _obj(
         {
             "san": {"type": "string"},

@@ -54,6 +54,10 @@ from palamede_chessboard._mcp_tool_handlers._players import (
     _handle_chess_set_player_preferences,
     _handle_chess_whoami,
 )
+from palamede_chessboard._mcp_tool_handlers._repertoire import (
+    _handle_chess_explain_repertoire_position,
+    _handle_chess_list_repertoire_chapters,
+)
 
 __all__ = ["TOOL_HANDLERS", "_resolve_analyze_fen"]
 
@@ -84,4 +88,6 @@ TOOL_HANDLERS: dict[str, Callable[[dict, Path], Awaitable[dict]]] = {
     "chess_set_board_annotations": _handle_chess_set_board_annotations,
     "chess_clear_board_annotations": _handle_chess_clear_board_annotations,
     "chess_get_board_annotations": _handle_chess_get_board_annotations,
+    "chess_list_repertoire_chapters": _handle_chess_list_repertoire_chapters,
+    "chess_explain_repertoire_position": _handle_chess_explain_repertoire_position,
 }

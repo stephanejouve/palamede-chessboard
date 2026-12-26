@@ -26,6 +26,8 @@
     "GET /api/me/imports/{game_id}/positions",
     "GET /api/me/repertoire",
     "GET /api/me/repertoire/{color}",
+    "GET /api/me/repertoire/{color}/chapters",
+    "GET /api/me/repertoire/{color}/explain",
     "GET /api/me/repertoire/{color}/review",
     "GET /api/me/repertoire/{color}/tree",
     "GET /api/me/tokens",
@@ -746,6 +748,53 @@
         ]
       },
       "http": "GET /api/annotations"
+    },
+    {
+      "name": "chess_list_repertoire_chapters",
+      "description": "The lines of the caller's repertoire for a colour (the token's player : no player argument), each with its moves, the comment where it ends (a study chapter's name) and how many of its positions are new, due or mastered in the review. Refused without a valid token.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "color": {
+            "type": "string",
+            "enum": [
+              "white",
+              "black"
+            ],
+            "description": "la couleur du répertoire"
+          }
+        },
+        "required": [
+          "color"
+        ]
+      },
+      "http": "GET /api/me/repertoire/{color}/chapters"
+    },
+    {
+      "name": "chess_explain_repertoire_position",
+      "description": "What the caller's repertoire holds on a position : its comments, the moves that follow it (role : repertoire, avoid = the player's counter-example, reply, trap = an opponent's mistake the line punishes), its review state and its pawn structures with their typical plans. To explain the ideas of a line. Refused without a valid token.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "color": {
+            "type": "string",
+            "enum": [
+              "white",
+              "black"
+            ],
+            "description": "la couleur du répertoire"
+          },
+          "fen": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "color",
+          "fen"
+        ]
+      },
+      "http": "GET /api/me/repertoire/{color}/explain"
     }
   ],
   "routes_without_tool": {
