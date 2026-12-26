@@ -91,4 +91,6 @@ def test_tool_order_is_unchanged() -> None:
         "chess_set_board_annotations",
         "chess_clear_board_annotations",
         "chess_get_board_annotations",
+        "chess_list_repertoire_chapters",
+        "chess_explain_repertoire_position",
     ]

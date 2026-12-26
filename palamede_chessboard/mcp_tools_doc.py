@@ -38,6 +38,8 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("get", "/api/annotations"): "chess_get_board_annotations",
     ("post", "/api/annotations"): "chess_set_board_annotations",
     ("delete", "/api/annotations"): "chess_clear_board_annotations",
+    ("get", "/api/me/repertoire/{color}/chapters"): "chess_list_repertoire_chapters",
+    ("get", "/api/me/repertoire/{color}/explain"): "chess_explain_repertoire_position",
     ("get", "/api/elo"): "chess_get_elo",
     ("get", "/api/engine/live"): "chess_analyze_position",
     ("get", "/api/games"): "chess_list_games",
