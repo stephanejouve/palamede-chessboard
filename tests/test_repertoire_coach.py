@@ -57,9 +57,9 @@ def test_the_lines_are_numbered_and_named_where_they_end(games_dir: Path) -> Non
         "1. e4 c6 2. d4 d5 3. f3",
         "1. e4 c6 2. d4 d5 3. exd5 cxd5 4. Bd3",
     ]
-    # Each study chapter is named where its line ends (the import's label).
-    assert "B12 Caro-Kann, avance" in lines[0]["end_comment"]
-    assert "B13 Caro-Kann, échange" in lines[3]["end_comment"]
+    # Each study chapter is named where its line ends, apart from the comment.
+    assert [line["chapters"] for line in lines] == [["Caro-Kann"], [], [], ["Caro-Kann"]]
+    assert lines[0]["end_comment"] == "" and "[%" not in lines[3]["end_comment"]
     assert got["truncated"] is False and got["review"]["color"] == "white"
 
 

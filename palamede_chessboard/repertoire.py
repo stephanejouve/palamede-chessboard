@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import re
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -174,11 +175,27 @@ def _chapters(text: str) -> tuple[list[tuple[int, chess.pgn.Game]], int]:
     return kept, len(games) - len(kept)
 
 
-def _label(game: chess.pgn.Game) -> str:
-    """What names a chapter in the merged tree : ECO and opening, else its ``Event``."""
+def label(game: chess.pgn.Game) -> str:
+    """What names a chapter : its ``Event`` (a study's « Étude: Chapitre »), else ECO and opening.
+
+    The opening itself is named by position (:mod:`.openings`) : the chapter's
+    own title comes first.
+    """
+    event = game.headers.get("Event", "").strip(" ?")
+    if event:
+        return event
     eco, opening = game.headers.get("ECO", ""), game.headers.get("Opening", "")
-    label = " ".join(part for part in (eco, opening) if part not in ("", "?"))
-    return label or game.headers.get("Event", "").strip(" ?")
+    return " ".join(part for part in (eco, opening) if part not in ("", "?"))
+
+
+def chapter_mark(name: str) -> str:
+    """The command keeping a chapter's ``name`` where its line ends ; ``""`` without a name.
+
+    Apart from the comment's text, it is read back by :mod:`.repertoire_chapters`
+    and left out of the comment shown, like any ``[%…]``.
+    """
+    cleaned = " ".join(re.sub(r"[\[\]{}]", " ", name).split())
+    return f"[%chapter {cleaned}]" if cleaned else ""
 
 
 def _merge_comment(node: chess.pgn.GameNode, comment: str) -> None:
@@ -255,8 +272,8 @@ def _graft_chapters(
             _graft(target, chapter)
             if str(tree) == before:  # nothing new : no move, comment or NAG
                 imported["duplicates"] += 1
-            elif label := _label(chapter):  # the line is named where it ends
-                _merge_comment(_end_of(target, chapter), label)
+            elif named := chapter_mark(label(chapter)):  # the line is named where it ends
+                _merge_comment(_end_of(target, chapter), named)
     imported["unattached"] = [_name(chapter, number) for number, chapter in pending]
 
 

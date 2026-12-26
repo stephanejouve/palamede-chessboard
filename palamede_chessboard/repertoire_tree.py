@@ -12,6 +12,8 @@ nothing is judged, the review's progress is not touched.
 * ``opening`` : the ECO code and name of the position (:mod:`.openings`),
   ``None`` where the table does not know it ; the viewer names the line
   shown by the last one met on it.
+* ``chapters`` : the study chapters whose line ends on the move
+  (:mod:`.repertoire_chapters`) ; the viewer names the line shown by them.
 * ``avoid`` : a move of the repertoire's side marked as a mistake (``$2``,
   ``$4``, ``$6``) : a counter-example kept to be read, never asked in a
   review (:data:`palamede_chessboard.repertoire_review.BAD_NAGS`). An
@@ -26,6 +28,7 @@ import re
 import chess
 import chess.pgn
 
+from palamede_chessboard import repertoire_chapters
 from palamede_chessboard.openings import named
 from palamede_chessboard.repertoire_review import BAD_NAGS
 from palamede_chessboard.shapes import shapes_of
@@ -46,7 +49,9 @@ def glyph(nags: set[int]) -> str:
     return next((GLYPHS[n] for n in sorted(nags) if n in GLYPHS), "")
 
 
-def _children(node: chess.pgn.GameNode, board: chess.Board, side: chess.Color) -> list[dict]:
+def _children(
+    node: chess.pgn.GameNode, board: chess.Board, side: chess.Color, root: str
+) -> list[dict]:
     """``node``'s variations, the main one first, each with its own below it."""
     out = []
     for child in node.variations:
@@ -62,8 +67,9 @@ def _children(node: chess.pgn.GameNode, board: chess.Board, side: chess.Color) -
                 "shapes": shapes_of(child),
                 "glyph": glyph(child.nags),
                 "opening": named(board.epd()),
+                "chapters": repertoire_chapters.at(child, root),
                 "avoid": mover == side and bool(child.nags & BAD_NAGS),
-                "children": _children(child, board, side),
+                "children": _children(child, board, side, root),
             }
         )
         board.pop()
@@ -80,10 +86,12 @@ def tree(text: str, color: str) -> dict:
     if game is None:
         raise ValueError("no game in the repertoire")
     board = game.board()
+    root = repertoire_chapters.root_chapter(game)
     return {
         "fen": board.fen(),
         "comment": clean(game.comment),
         "shapes": shapes_of(game),
         "opening": named(board.epd()),
-        "children": _children(game, board, color == "white"),
+        "chapters": repertoire_chapters.at(game, root),
+        "children": _children(game, board, color == "white", root),
     }

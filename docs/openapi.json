@@ -4395,7 +4395,7 @@
             }
           }
         },
-        "description": "Corps `{moves, move}` : `moves`, les coups joués depuis le départ (UCI ou SAN), chacun prévu par le répertoire ; `move`, le coup tenté quand c'est au joueur, `null` pour recevoir la réponse adverse. Le serveur juge (`judged` : juste ou non, coups attendus, effet sur la série), donne le coup avec lequel la ligne continue (`played`), joue la réponse adverse (`reply`, vers la position due la plus proche), dit si la ligne est finie (`end`) et la nomme (`opening` : code ECO et nom de la dernière position connue de la table d'ouvertures Lichess). Sur un raté, la page montre un instant la position atteinte (`judged.tried`), la rétablit et le joueur rejoue (#399) ; le bon coup rejoué le même jour ne compte pas. Un raté revient le lendemain ; un coup illisible, illégal ou hors du chemin du répertoire est un 422 sans effet sur la révision.",
+        "description": "Corps `{moves, move}` : `moves`, les coups joués depuis le départ (UCI ou SAN), chacun prévu par le répertoire ; `move`, le coup tenté quand c'est au joueur, `null` pour recevoir la réponse adverse. Le serveur juge (`judged` : juste ou non, coups attendus, effet sur la série), donne le coup avec lequel la ligne continue (`played`), joue la réponse adverse (`reply`, vers la position due la plus proche), dit si la ligne est finie (`end`) et la nomme (`opening` : code ECO et nom de la dernière position connue de la table d'ouvertures Lichess) ; `chapters` : les titres des chapitres d'étude des lignes encore devant, de moins en moins nombreux à mesure qu'on avance. Sur un raté, la page montre un instant la position atteinte (`judged.tried`), la rétablit et le joueur rejoue (#399) ; le bon coup rejoué le même jour ne compte pas. Un raté revient le lendemain ; un coup illisible, illégal ou hors du chemin du répertoire est un 422 sans effet sur la révision.",
         "security": [
           {
             "jetonJoueur": []
@@ -5288,7 +5288,7 @@
             }
           }
         },
-        "description": "L'arbre du répertoire rangé, pour le mode lecture du viewer (#407) : chaque coup avec la position atteinte (`fen`), son commentaire sans les balises `[%…]`, ses flèches et cases (`shapes`), le symbole de son annotation (`glyph`), le nom de la position dans la table d'ouvertures (`opening`, `null` si elle ne la connaît pas) et ses suites (`children`, la principale d'abord). `avoid` : un coup du camp du répertoire marqué `$2`, `$4` ou `$6`, gardé comme contre-exemple et jamais demandé en révision. Rien n'est jugé, la révision n'est pas touchée. Version dans l'en-tête `ETag`. 404 si la couleur est vide.",
+        "description": "L'arbre du répertoire rangé, pour le mode lecture du viewer (#407) : chaque coup avec la position atteinte (`fen`), son commentaire sans les balises `[%…]`, ses flèches et cases (`shapes`), le symbole de son annotation (`glyph`), le nom de la position dans la table d'ouvertures (`opening`, `null` si elle ne la connaît pas), les chapitres d'étude dont la ligne finit sur ce coup (`chapters`) et ses suites (`children`, la principale d'abord). `avoid` : un coup du camp du répertoire marqué `$2`, `$4` ou `$6`, gardé comme contre-exemple et jamais demandé en révision. Rien n'est jugé, la révision n'est pas touchée. Version dans l'en-tête `ETag`. 404 si la couleur est vide.",
         "security": [
           {
             "jetonJoueur": []
@@ -5370,7 +5370,7 @@
             }
           }
         },
-        "description": "Pour le coach (#407) : chaque ligne du départ à une fin de ligne, ses coups numérotés, le commentaire où elle se termine (`end_comment` : le nom d'un chapitre d'étude, posé là à l'import), son nom d'ouverture (`opening`) et, parmi ses positions où c'est au joueur, combien sont `new`, `due`, `waiting`, `mastered` ; `review`, la file de la couleur. 200 lignes au plus (`truncated`). Jumeau de l'outil MCP `chess_list_repertoire_chapters`.",
+        "description": "Pour le coach (#407) : chaque ligne du départ à une fin de ligne, ses coups numérotés, le commentaire où elle se termine (`end_comment`), le titre du chapitre d'étude qui finit là (`chapters`, rangé à l'import en balise `[%chapter …]`), son nom d'ouverture (`opening`) et, parmi ses positions où c'est au joueur, combien sont `new`, `due`, `waiting`, `mastered` ; `review`, la file de la couleur. 200 lignes au plus (`truncated`). Jumeau de l'outil MCP `chess_list_repertoire_chapters`.",
         "security": [
           {
             "jetonJoueur": []
@@ -5463,7 +5463,7 @@
             }
           }
         },
-        "description": "Paramètre `fen`. Pour le coach (#407) : les commentaires de la position, les coups qui la suivent (`role` : `repertoire`, `avoid` = contre-exemple du joueur, `reply`, `trap` = erreur adverse que la ligne punit), l'état de révision (`review`, `null` si la position n'est pas demandée), le nom d'ouverture (`opening`) et les structures de pions avec leurs plans types. Une position atteinte par plusieurs ordres de coups les réunit (`transpositions`) ; hors du répertoire, `in_repertoire` est faux et les structures restent. FEN illisible : 422. Jumeau de l'outil MCP `chess_explain_repertoire_position`.",
+        "description": "Paramètre `fen`. Pour le coach (#407) : les commentaires de la position, les coups qui la suivent (`role` : `repertoire`, `avoid` = contre-exemple du joueur, `reply`, `trap` = erreur adverse que la ligne punit), l'état de révision (`review`, `null` si la position n'est pas demandée), le nom d'ouverture (`opening`), les chapitres d'étude des lignes qui y passent (`chapters`) et les structures de pions avec leurs plans types. Une position atteinte par plusieurs ordres de coups les réunit (`transpositions`) ; hors du répertoire, `in_repertoire` est faux et les structures restent. FEN illisible : 422. Jumeau de l'outil MCP `chess_explain_repertoire_position`.",
         "security": [
           {
             "jetonJoueur": []
@@ -7136,7 +7136,15 @@
                   "type": "integer"
                 },
                 "end_comment": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "sans les balises `[%…]`"
+                },
+                "chapters": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "le titre du chapitre d'étude qui finit là"
                 },
                 "opening": {
                   "anyOf": [
@@ -7182,6 +7190,7 @@
                 "moves",
                 "plies",
                 "end_comment",
+                "chapters",
                 "opening",
                 "positions",
                 "new",
@@ -7303,6 +7312,13 @@
               }
             ]
           },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "les chapitres des lignes qui y passent"
+          },
           "structures": {
             "type": "array",
             "items": {
@@ -7362,6 +7378,7 @@
           "moves",
           "review",
           "opening",
+          "chapters",
           "structures"
         ]
       },
@@ -7416,6 +7433,13 @@
               }
             ]
           },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "les chapitres dont la ligne finit sur ce coup"
+          },
           "avoid": {
             "type": "boolean",
             "description": "contre-exemple du camp du répertoire"
@@ -7435,6 +7459,7 @@
           "shapes",
           "glyph",
           "opening",
+          "chapters",
           "avoid",
           "children"
         ]
@@ -7492,6 +7517,12 @@
                   }
                 ]
               },
+              "chapters": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "children": {
                 "type": "array",
                 "items": {
@@ -7504,6 +7535,7 @@
               "comment",
               "shapes",
               "opening",
+              "chapters",
               "children"
             ]
           }
@@ -7891,6 +7923,13 @@
               }
             ],
             "description": "le nom de la ligne une fois `played` et `reply` joués"
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "les chapitres d'étude des lignes encore devant"
           }
         },
         "required": [
@@ -7898,7 +7937,8 @@
           "played",
           "reply",
           "end",
-          "opening"
+          "opening",
+          "chapters"
         ]
       },
       "RepertoireDeleted": {

@@ -37,7 +37,7 @@ import json
 from collections import deque
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -45,7 +45,7 @@ from pathlib import Path
 import chess
 import chess.pgn
 
-from palamede_chessboard import _atomic, openings, repertoire
+from palamede_chessboard import _atomic, openings, repertoire, repertoire_chapters
 from palamede_chessboard.drill_progress import today
 
 MASTERY = 3
@@ -67,6 +67,8 @@ class Tree:
     color: str
     version: str
     edges: dict[str, dict[str, str]]
+    #: EPD → the study chapters of the lines through it (:mod:`.repertoire_chapters`).
+    chapters: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     @property
     def side(self) -> chess.Color:
@@ -114,7 +116,12 @@ def _compiled(text: str, color: str) -> dict[str, dict[str, str]]:
 def load(games_dir: Path, player_id: str, color: str) -> Tree:
     """The player's repertoire for ``color``, compiled ; :class:`repertoire.NotFound` if none."""
     text = repertoire.read(games_dir, player_id, color)
-    return Tree(color, repertoire.version_of(text), _compiled(text, color))
+    return Tree(
+        color,
+        repertoire.version_of(text),
+        _compiled(text, color),
+        repertoire_chapters.by_position(text),
+    )
 
 
 # -- state -------------------------------------------------------------------
@@ -305,8 +312,9 @@ def step(
     the move ``tried`` with the position it led to, shown a moment on a miss),
     ``played`` (the move the line goes on with : the player's if right, else
     the planned one), ``reply`` (the opponent's, or ``None``), ``end``
-    (nothing left to ask on this line) and ``opening``, the name of the line
-    once ``played`` and ``reply`` are on it (:func:`openings.of_board`).
+    (nothing left to ask on this line), ``opening``, the name of the line
+    once ``played`` and ``reply`` are on it (:func:`openings.of_board`), and
+    ``chapters``, the study chapters of the lines still ahead of it.
     """
     tree = load(games_dir, player_id, color)
     board = _replay(tree, moves)
@@ -326,6 +334,7 @@ def step(
         "reply": reply,
         "end": end,
         "opening": openings.of_board(board),
+        "chapters": list(tree.chapters.get(board.epd(), ())),
     }
 
 

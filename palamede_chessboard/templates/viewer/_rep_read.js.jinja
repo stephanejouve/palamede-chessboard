@@ -52,10 +52,17 @@ function readOpening() {
   return found;
 }
 
+// The study chapters of the lines still ahead of ``node`` : its own and below.
+function readChapters(node) {
+  const found = new Set(node.chapters);
+  for (const child of node.children) readChapters(child).forEach(name => found.add(name));
+  return [...found];
+}
+
 function readHtml() {
   const here = POS[idx];
   const title = '<span class="drill-title">Lecture · ' + SIDE_NAMES[REP_READ.color] + '</span>'
-    + openingHtml(readOpening());
+    + openingHtml(readOpening(), readChapters(here.node));
   const avoid = here.avoid
     ? '<span class="drill-note err">Contre-exemple : ce coup est à éviter, la révision ne le demande jamais.</span>' : '';
   const said = here.comment ? '<span class="drill-note">' + escapeHtml(here.comment) + '</span>' : '';

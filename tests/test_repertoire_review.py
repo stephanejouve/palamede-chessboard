@@ -45,6 +45,7 @@ def test_a_line_is_played_from_the_start(tmp_path: Path) -> None:
         "reply": {"uci": "e2e4", "san": "e4", "fen": AFTER_E4},
         "end": False,
         "opening": {"eco": "B00", "name": "King's Pawn Game"},
+        "chapters": [],
     }
     got = _step(tmp_path, ["e4"], "c6")  # SAN and UCI alike
     assert got["judged"]["right"] and got["judged"]["outcome"] == "counted"
@@ -216,6 +217,7 @@ def test_asking_on_my_turn_without_a_move_changes_nothing(tmp_path: Path) -> Non
         "reply": None,
         "end": False,
         "opening": {"eco": "B00", "name": "King's Pawn Game"},
+        "chapters": [],
     }
 
 
@@ -292,3 +294,22 @@ def test_adding_to_the_repertoire_keeps_the_review_progress(tmp_path: Path) -> N
     )
     queue = _queue(tmp_path)
     assert (queue["positions"], queue["waiting"], queue["new"]) == (3, 1, 2)
+
+
+TWO_CHAPTERS = """[Event "Caro: Avance"]
+
+1. e4 c6 2. d4 d5 3. e5 Bf5 *
+
+[Event "Caro: Echange"]
+
+1. e4 c6 2. d4 d5 3. exd5 cxd5 *
+"""
+
+
+def test_each_step_names_the_study_chapters_still_ahead(tmp_path: Path) -> None:
+    _store(tmp_path, TWO_CHAPTERS)
+    assert _step(tmp_path, [], None)["chapters"] == ["Caro: Avance", "Caro: Echange"]
+    # After 3.exd5 (or 3.e5) : one chapter left, the line's own.
+    after = _step(tmp_path, ["e4", "c6", "d4"], "d5")
+    left = {"e4d5": ["Caro: Echange"], "e4e5": ["Caro: Avance"]}[after["reply"]["uci"]]
+    assert after["chapters"] == left

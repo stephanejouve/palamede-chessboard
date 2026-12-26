@@ -152,10 +152,11 @@ def test_a_study_is_merged_into_one_tree(tmp_path: Path) -> None:
     game = repertoire.parse(stored)  # one standard game : opens anywhere
     assert game.headers["Event"] == "Répertoire (3 chapitres)"
     assert [v.move.uci() for v in game.next().next().next().next().variations] == ["e4d5", "e4e5"]
-    # Each line is named where it ends ; a comment met twice is kept once,
-    # two different ones on the same move are both kept.
-    assert "4. Bd3 Nc6 { B13 Caro-Kann Defense: Exchange Variation }" in stored
-    assert "4... e6 { B12 Caro-Kann Defense: Advance Variation }" in stored
+    # Each line is named where it ends, by its chapter's title, as a command
+    # apart from the comment's text ; a comment met twice is kept once, two
+    # different ones on the same move are both kept.
+    assert "4. Bd3 Nc6 { [%chapter Caro-Kann: Echange] }" in stored
+    assert "4... e6 { [%chapter Caro-Kann: Avance] }" in stored
     assert "{ forcé symétrie }" in stored
     assert "Bienvenue" not in stored
 
@@ -247,7 +248,8 @@ def test_a_chapter_adding_only_a_comment_is_not_a_duplicate(tmp_path: Path) -> N
         "truncated": 0,
         "unattached": [],
     }
-    assert "c6 { S: Ligne le plan B10 }" in repertoire.read(tmp_path, "stephane", "black")
+    stored = repertoire.read(tmp_path, "stephane", "black")
+    assert "c6 { [%chapter S: Ligne] le plan [%chapter S: Note] }" in stored
 
 
 def test_a_comment_before_a_move_met_twice_is_kept(tmp_path: Path) -> None:
@@ -286,7 +288,7 @@ def test_the_repertoire_is_built_file_after_file(tmp_path: Path) -> None:
     }
     stored = repertoire.read(tmp_path, "stephane", "black")
     assert stored.count("[Event ") == 1  # still one standard game
-    assert "3. exd5 ( 3. e5 Bf5 { B12 } ) 3... cxd5 4. Bd3 Nc6" in stored
+    assert "3. exd5 ( 3. e5 Bf5 { [%chapter Avance] } ) 3... cxd5 4. Bd3 Nc6" in stored
     assert '[Site "?"]' not in stored  # the empty headers of the reading are not written
 
 
@@ -350,3 +352,26 @@ def test_adding_nothing_to_a_game_stored_as_sent_keeps_its_text(tmp_path: Path) 
     assert again.imported["added"] == 0 and again.imported["duplicates"] == 1
     assert again.version == written.version
     assert repertoire.read(tmp_path, "stephane", "black") == CHAPTER
+
+
+# -- the chapter's name, apart from the comment --------------------------------
+
+
+@pytest.mark.parametrize(
+    ("headers", "name"),
+    [
+        ('[Event "Étude: Avance"]\n[ECO "B12"]\n[Opening "Caro-Kann"]', "Étude: Avance"),
+        ('[Event "?"]\n[ECO "B12"]\n[Opening "Caro-Kann"]', "B12 Caro-Kann"),
+        ('[ECO "B12"]', "B12"),
+        ("", ""),
+    ],
+    ids=["event", "eco-opening", "eco", "rien"],
+)
+def test_a_chapter_is_named_by_its_title_else_its_opening(headers: str, name: str) -> None:
+    game = repertoire.parse(f"{headers}\n\n1. e4 c6 *\n")
+    assert repertoire.label(game) == name
+
+
+def test_a_chapter_s_name_cannot_break_the_comment() -> None:
+    assert repertoire.chapter_mark("Étude: [Avance] {court}") == "[%chapter Étude: Avance court]"
+    assert repertoire.chapter_mark(" [ ] ") == ""
