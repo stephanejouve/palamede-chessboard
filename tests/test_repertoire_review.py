@@ -44,6 +44,7 @@ def test_a_line_is_played_from_the_start(tmp_path: Path) -> None:
         "played": None,
         "reply": {"uci": "e2e4", "san": "e4", "fen": AFTER_E4},
         "end": False,
+        "opening": {"eco": "B00", "name": "King's Pawn Game"},
     }
     got = _step(tmp_path, ["e4"], "c6")  # SAN and UCI alike
     assert got["judged"]["right"] and got["judged"]["outcome"] == "counted"
@@ -209,7 +210,26 @@ def test_everything_mastered_is_up_to_date(tmp_path: Path) -> None:
 def test_asking_on_my_turn_without_a_move_changes_nothing(tmp_path: Path) -> None:
     _store(tmp_path, BLACK)
     got = _step(tmp_path, ["e4"], None)
-    assert got == {"judged": None, "played": None, "reply": None, "end": False}
+    assert got == {
+        "judged": None,
+        "played": None,
+        "reply": None,
+        "end": False,
+        "opening": {"eco": "B00", "name": "King's Pawn Game"},
+    }
+
+
+def test_each_step_names_the_line_once_played_and_reply_are_on_it(tmp_path: Path) -> None:
+    _store(tmp_path, BLACK)
+    got = _step(tmp_path, ["e4"], "c6")  # 1…c6 then the reply 2.d4
+    assert got["opening"] == {"eco": "B12", "name": "Caro-Kann Defense"}
+    last = _step(tmp_path, ["e2e4", "c7c6", "d2d4", "d7d5", "e4d5"], "Qxd5")
+    assert last["opening"] == {"eco": "B13", "name": "Caro-Kann Defense: Exchange Variation"}
+
+
+def test_white_s_line_has_no_name_before_its_first_move(tmp_path: Path) -> None:
+    _store(tmp_path, "1. e4 c6 2. d4 *\n", color="white")
+    assert _step(tmp_path, [], None, color="white")["opening"] is None
 
 
 # -- the reply leads to what is due (Admin, point 6) --------------------------

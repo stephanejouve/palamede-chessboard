@@ -45,7 +45,7 @@ from pathlib import Path
 import chess
 import chess.pgn
 
-from palamede_chessboard import _atomic, repertoire
+from palamede_chessboard import _atomic, openings, repertoire
 from palamede_chessboard.drill_progress import today
 
 MASTERY = 3
@@ -304,8 +304,9 @@ def step(
     ``expected`` moves in SAN, the ``outcome``, the position's ``status`` and
     the move ``tried`` with the position it led to, shown a moment on a miss),
     ``played`` (the move the line goes on with : the player's if right, else
-    the planned one), ``reply`` (the opponent's, or ``None``) and ``end``
-    (nothing left to ask on this line).
+    the planned one), ``reply`` (the opponent's, or ``None``), ``end``
+    (nothing left to ask on this line) and ``opening``, the name of the line
+    once ``played`` and ``reply`` are on it (:func:`openings.of_board`).
     """
     tree = load(games_dir, player_id, color)
     board = _replay(tree, moves)
@@ -319,7 +320,13 @@ def step(
             judged, played = _answer(tree, board, move, items, when)
         reply = _reply(tree, board, items, stamp)
         end = board.epd() not in tree.edges
-    return {"judged": judged, "played": played, "reply": reply, "end": end}
+    return {
+        "judged": judged,
+        "played": played,
+        "reply": reply,
+        "end": end,
+        "opening": openings.of_board(board),
+    }
 
 
 def _answer(

@@ -11,8 +11,8 @@ SCHEMAS: list[Tool] = [
         name="chess_list_repertoire_chapters",
         description=(
             "The lines of the caller's repertoire for a colour (the token's player : no player "
-            "argument), each with its moves, the comment where it ends (a study chapter's name) "
-            "and how many of its positions are new, due or mastered in the review. Refused "
+            "argument), each with its moves, the comment where it ends (a study chapter's name), "
+            "its opening's ECO code and name, and how many of its positions are new, due or mastered in the review. Refused "
             "without a valid token."
         ),
         inputSchema={
@@ -26,8 +26,8 @@ SCHEMAS: list[Tool] = [
         description=(
             "What the caller's repertoire holds on a position : its comments, the moves that "
             "follow it (role : repertoire, avoid = the player's counter-example, reply, trap = "
-            "an opponent's mistake the line punishes), its review state and its pawn "
-            "structures with their typical plans. To explain the ideas of a line. Refused "
+            "an opponent's mistake the line punishes), its review state, its opening's ECO code and name, and "
+            "its pawn structures with their typical plans. To explain the ideas of a line. Refused "
             "without a valid token."
         ),
         inputSchema={

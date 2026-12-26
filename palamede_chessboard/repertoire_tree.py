@@ -9,6 +9,9 @@ nothing is judged, the review's progress is not touched.
   commands (``[%cal …]``, ``[%csl …]``, any ``[%…]`` left) ; the arrows and
   squares come apart as ``shapes`` (:mod:`palamede_chessboard.shapes`).
 * ``glyph`` : the symbol of the move's annotation (``!``, ``?``, ``!?``…).
+* ``opening`` : the ECO code and name of the position (:mod:`.openings`),
+  ``None`` where the table does not know it ; the viewer names the line
+  shown by the last one met on it.
 * ``avoid`` : a move of the repertoire's side marked as a mistake (``$2``,
   ``$4``, ``$6``) : a counter-example kept to be read, never asked in a
   review (:data:`palamede_chessboard.repertoire_review.BAD_NAGS`). An
@@ -23,6 +26,7 @@ import re
 import chess
 import chess.pgn
 
+from palamede_chessboard.openings import named
 from palamede_chessboard.repertoire_review import BAD_NAGS
 from palamede_chessboard.shapes import shapes_of
 
@@ -57,6 +61,7 @@ def _children(node: chess.pgn.GameNode, board: chess.Board, side: chess.Color) -
                 "comment": clean(f"{child.starting_comment} {child.comment}"),
                 "shapes": shapes_of(child),
                 "glyph": glyph(child.nags),
+                "opening": named(board.epd()),
                 "avoid": mover == side and bool(child.nags & BAD_NAGS),
                 "children": _children(child, board, side),
             }
@@ -79,5 +84,6 @@ def tree(text: str, color: str) -> dict:
         "fen": board.fen(),
         "comment": clean(game.comment),
         "shapes": shapes_of(game),
+        "opening": named(board.epd()),
         "children": _children(game, board, color == "white"),
     }

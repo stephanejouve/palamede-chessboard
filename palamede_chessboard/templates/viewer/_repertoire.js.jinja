@@ -132,6 +132,13 @@ async function deleteRepertoire(color) {
 
 // -- the review on the board ---------------------------------------------------
 
+// The line's opening, ECO code and name (server's ``opening``, Lichess's
+// table) : where the moves asked stand, for the review and the read alike.
+function openingHtml(o) {
+  return o ? '<span class="drill-opening" title="Nom de la ligne (table d\'ouvertures Lichess)">'
+    + escapeHtml(o.eco + ' · ' + o.name) + '</span>' : '';
+}
+
 function reviewPlayable() {
   if (!REVIEW || REVIEW.busy || REVIEW.done || idx !== POS.length - 1) return false;
   return fenTurn(POS[idx].fen) === REVIEW.color[0];
@@ -149,7 +156,7 @@ const REVIEW_RETRIED = 'Juste. Le raté reste compté : cette position revient d
 
 function reviewHtml(r) {
   const head = '<span class="drill-title">Révision · ' + SIDE_NAMES[r.color] + ' · justes ' + r.right
-    + ' · ratés ' + r.wrong + '</span>';
+    + ' · ratés ' + r.wrong + '</span>' + openingHtml(r.opening);
   const said = r.note ? '<span class="drill-note' + (r.error ? ' err' : '') + '">' + escapeHtml(r.note) + '</span>' : '';
   const ask = !r.done && reviewPlayable() ? '<span class="drill-note">À vous : le coup des ' + SIDE_NAMES[r.color] + '.</span>' : '';
   const end = r.done ? '<span class="drill-ok">Fin de la ligne.</span>' : '';
@@ -205,6 +212,7 @@ async function reviewStep(uci, settle = () => {}) {
     r.busy = false;
     reviewPush(s.reply);
   }
+  r.opening = s.opening;  // a miss returned before : its line is not the one shown
   r.done = s.end;
   renderReview(); draw();
 }
@@ -237,7 +245,7 @@ function startReview(color) {
   clocksBox.style.display = 'none';
   startEventStream();  // closes the previous one, opens none (no game)
   refreshExerciseBand('');
-  REVIEW = { color, right: 0, wrong: 0, note: '', error: false, busy: false, done: false, retrying: false, run: ++EXERCISE_RUN };
+  REVIEW = { color, opening: null, right: 0, wrong: 0, note: '', error: false, busy: false, done: false, retrying: false, run: ++EXERCISE_RUN };
   POS = [{ fen: START_FEN }]; idx = 0; lastResult = '*'; userPinned = false;
   ORIENT = color; applyOrientation(); updateUrl();
   document.getElementById('hdr-meta').textContent = 'Révision du répertoire · ' + SIDE_NAMES[color];

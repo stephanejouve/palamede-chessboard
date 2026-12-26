@@ -63,6 +63,23 @@ def test_the_lines_are_numbered_and_named_where_they_end(games_dir: Path) -> Non
     assert got["truncated"] is False and got["review"]["color"] == "white"
 
 
+def test_each_line_is_named_by_the_last_position_the_eco_table_knows(games_dir: Path) -> None:
+    lines = repertoire_coach.chapters(games_dir, "stephane", "white")["lines"]
+    assert [line["opening"]["name"] for line in lines] == [
+        "Caro-Kann Defense: Advance Variation, Short Variation",
+        "Caro-Kann Defense: Advance Variation",  # 4.f3 : unknown, the name before it
+        "Caro-Kann Defense: Maróczy Variation",
+        "Caro-Kann Defense: Exchange Variation",
+    ]
+    assert [line["opening"]["eco"] for line in lines] == ["B12", "B12", "B12", "B13"]
+
+
+def test_explain_names_a_position_by_the_line_that_reaches_it(games_dir: Path) -> None:
+    fen = _fen("e4", "c6", "d4", "d5", "e5", "Bg4", "f3")  # unknown to the table itself
+    got = repertoire_coach.explain(games_dir, "stephane", "white", fen)
+    assert got["opening"] == {"eco": "B12", "name": "Caro-Kann Defense: Advance Variation"}
+
+
 def test_each_line_counts_the_player_s_positions_by_review_state(games_dir: Path) -> None:
     main = repertoire_coach.chapters(games_dir, "stephane", "white")["lines"][0]
     # White to move at the start, after 1…c6, after 2…d5, after 3…Bf5 : nothing reviewed yet.
@@ -100,6 +117,8 @@ def test_a_transposition_gathers_every_move_order(
     got = repertoire_coach.explain(tmp_path, "stephane", "white", _fen("d4", "Nf6", "c4", "e6"))
     assert got["transpositions"] == 2
     assert [m["san"] for m in got["moves"]] == ["Nc3", "Nf3", "g3"]
+    # Named along the first move order (the main line, 1.d4), not 1.c4's.
+    assert got["opening"] == {"eco": "A50", "name": "Indian Defense: Normal Variation"}
 
 
 def test_a_position_out_of_the_repertoire_still_gets_its_structures(games_dir: Path) -> None:
@@ -109,6 +128,10 @@ def test_a_position_out_of_the_repertoire_still_gets_its_structures(games_dir: P
     assert got["in_repertoire"] is False and got["transpositions"] == 0
     assert got["moves"] == [] and got["comments"] == [] and got["review"] is None
     assert [s["key"] for s in got["structures"]] == ["french_chain"]
+    # Out of the repertoire : the position's own name, without a line to follow.
+    assert got["opening"] == {"eco": "C02", "name": "French Defense: Advance Variation"}
+    unknown = _fen("e4", "e6", "d4", "d5", "e5", "c5", "a3", "a6", "b3")
+    assert repertoire_coach.explain(games_dir, "stephane", "white", unknown)["opening"] is None
 
 
 def test_refusals(games_dir: Path) -> None:

@@ -7,11 +7,13 @@ the request :
 * :func:`chapters` : the lines of a colour, from the start to each end of
   line, with what the review knows of them. The chapters of a study are
   merged into one tree at the import (step 3a), each named by a comment
-  where its line ends : that comment comes with the line (``end_comment``).
+  where its line ends : that comment comes with the line (``end_comment``),
+  and the line's opening name from the ECO table (:mod:`.openings`).
 * :func:`explain` : what the repertoire holds on a position : its comments,
   the moves that follow it (the player's, the counter-examples, the
   opponent's replies and the mistakes they may fall into), the review's
-  state of the position and its pawn structures (:mod:`.pawn_structures`).
+  state of the position, its opening name (the ECO table's, along the first
+  move order reaching it) and its pawn structures (:mod:`.pawn_structures`).
   A position reached by several move orders (a transposition) gathers all
   of them. A position out of the repertoire still gets its structures.
 
@@ -29,7 +31,7 @@ from pathlib import Path
 import chess
 import chess.pgn
 
-from palamede_chessboard import pawn_structures, repertoire, repertoire_review
+from palamede_chessboard import openings, pawn_structures, repertoire, repertoire_review
 from palamede_chessboard.repertoire_review import BAD_NAGS
 from palamede_chessboard.repertoire_tree import clean, glyph
 
@@ -92,6 +94,7 @@ def chapters(games_dir: Path, player: str, color: str, *, day: date | None = Non
                 "moves": " ".join(moves),
                 "plies": len(moves),
                 "end_comment": clean(end.comment),
+                "opening": openings.last_named(epds),
                 "positions": len(mine),
                 **{s: mine.count(s) for s in ("new", "due", "waiting", "mastered")},
             }
@@ -171,5 +174,6 @@ def explain(games_dir: Path, player: str, color: str, fen: str, *, day: date | N
         "comments": comments,
         "moves": _moves(board, side, nodes),
         "review": status.get(epd) if epd in asked else None,
+        "opening": openings.of_board(nodes[0].board()) if nodes else openings.named(epd),
         "structures": pawn_structures.structures(board.fen()),
     }
