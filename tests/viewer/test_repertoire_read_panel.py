@@ -22,7 +22,7 @@ def _body(source: str, name: str) -> str:
 
 READ = _js("_rep_read.js.jinja")
 RENDER = _js("_render.js.jinja")
-REP = _js("_repertoire.js.jinja")
+REP = _js("_repertoire.js.jinja") + _js("_review.js.jinja")
 
 
 def test_the_page_holds_the_band_and_each_colour_a_read_button(client: TestClient) -> None:

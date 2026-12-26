@@ -18,7 +18,7 @@ def _js(name: str) -> str:
     return (TEMPLATES_DIR / "viewer" / name).read_text(encoding="utf-8")
 
 
-REP_JS = _js("_repertoire.js.jinja")
+REP_JS = _js("_repertoire.js.jinja") + _js("_review.js.jinja")
 
 
 def _body(source: str, name: str) -> str:
@@ -35,7 +35,7 @@ def test_the_panel_and_the_band_are_on_the_page_hidden(client: TestClient) -> No
     assert '<div class="drill-band" id="review-band" hidden></div>' in page
     for marker in ('id="repertoire-input"', 'id="repertoire-file"', 'id="repertoire-color"'):
         assert marker in page
-    assert "function startReview(color)" in page  # the module is served
+    assert "function startReview(color, chapter = null)" in page  # the module is served
 
 
 def test_only_the_repertoire_routes_with_the_session_cookie() -> None:
@@ -55,7 +55,7 @@ def test_replacing_or_deleting_names_the_version_read() -> None:
 
 def test_the_move_is_the_server_s_to_judge() -> None:
     step = _body(REP_JS, "reviewStep")
-    assert "{ moves, move: uci }" in step
+    assert "{ moves, move: uci, chapter: r.chapter }" in step
     # Nothing is decided in the page : the verdict and the next moves come back.
     assert "s.judged" in step and "reviewPush(s.played)" in step and "reviewPush(s.reply)" in step
 
@@ -117,7 +117,9 @@ def test_a_miss_is_shown_then_taken_back_and_played_again() -> None:
     # #399 (owner, 25/12) : the line no longer goes on with the planned move ;
     # the player plays again, like Chessconnect's rule for a puzzle (#396).
     step = _body(REP_JS, "reviewStep")
-    assert "if (!s.judged.right) { await reviewShowMiss(r, s.judged, settle); return; }" in step
+    assert (
+        "if (!s.judged.right) { await reviewShowMiss(r, s.judged, settle, true); return; }" in step
+    )
     assert step.index("reviewShowMiss") < step.index("reviewPush(s.played)")
     miss = _body(REP_JS, "reviewShowMiss")
     assert "reviewPush(judged.tried)" in miss
@@ -129,6 +131,9 @@ def test_a_miss_is_shown_then_taken_back_and_played_again() -> None:
 
 def test_the_right_move_played_again_does_not_count() -> None:
     step = _body(REP_JS, "reviewStep")
-    assert "if (r.retrying) { r.retrying = false; r.note = REVIEW_RETRIED; }" in step
+    assert "r.retrying === 'miss' ? REVIEW_RETRIED : REVIEW_BACK_IN_CHAPTER" in step
     assert "else { r.right += 1;" in step
-    assert "r.wrong += 1; r.retrying = true;" in _body(REP_JS, "reviewShowMiss")
+    shown = _body(REP_JS, "reviewShowMiss")
+    assert (
+        "if (missed) { r.wrong += 1;" in shown and "r.retrying = missed ? 'miss' : 'off';" in shown
+    )

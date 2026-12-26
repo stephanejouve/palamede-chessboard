@@ -73,6 +73,7 @@ def test_a_miss_shows_the_move_and_goes_on_with_it(tmp_path: Path) -> None:
             "san": "e5",
             "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
         },
+        "off_chapter": False,
     }
     assert got["played"]["san"] == "c6" and got["reply"]["san"] == "d4"
 
@@ -313,3 +314,82 @@ def test_each_step_names_the_study_chapters_still_ahead(tmp_path: Path) -> None:
     after = _step(tmp_path, ["e4", "c6", "d4"], "d5")
     left = {"e4d5": ["Caro: Echange"], "e4e5": ["Caro: Avance"]}[after["reply"]["uci"]]
     assert after["chapters"] == left
+
+
+# -- one chapter (#147, step 2b) -----------------------------------------------
+
+# White's study : 3.e5 (Avance) and 3.exd5 (Echange) after the same start.
+WHITE_TWO = """[Event "Avance"]
+
+1. e4 c6 2. d4 d5 3. e5 Bf5 4. Nf3 *
+
+[Event "Echange"]
+
+1. e4 c6 2. d4 d5 3. exd5 cxd5 4. Bd3 *
+"""
+
+
+def _white(tmp_path: Path, moves: list[str], move: str | None, chapter: str | None, n: int = 0):
+    return review.step(tmp_path, "stephane", "white", moves, move, day=_day(n), chapter=chapter)
+
+
+def test_the_queue_is_also_given_chapter_by_chapter(tmp_path: Path) -> None:
+    _store(tmp_path, WHITE_TWO, color="white")
+    queue = review.overview(tmp_path, "stephane", "white", day=_day(0))
+    assert [c["name"] for c in queue["chapters"]] == ["Avance", "Echange"]
+    # White to move at the start, after 1…c6 and 2…d5 (shared), then each
+    # chapter's own : after 3…Bf5 (4.Nf3), after 3…cxd5 (4.Bd3).
+    assert [(c["positions"], c["new"]) for c in queue["chapters"]] == [(4, 4), (4, 4)]
+    assert queue["positions"] == 5
+
+
+def test_a_chapter_review_asks_and_ends_on_the_chapter_s_line(tmp_path: Path) -> None:
+    _store(tmp_path, WHITE_TWO, color="white")
+    got = _white(tmp_path, ["e4", "c6", "d4", "d5"], "exd5", "Echange")
+    assert got["judged"]["right"] and not got["judged"]["off_chapter"]
+    assert got["judged"]["expected"] == ["exd5"]  # the chapter's move only
+    assert got["reply"]["san"] == "cxd5" and got["chapters"] == ["Echange"]
+    last = _white(tmp_path, ["e4", "c6", "d4", "d5", "exd5", "cxd5"], "Bd3", "Echange")
+    assert last["end"] and last["reply"] is None
+
+
+def test_a_right_move_leaving_the_chapter_counts_but_is_taken_back(tmp_path: Path) -> None:
+    _store(tmp_path, WHITE_TWO, color="white")
+    got = _white(tmp_path, ["e4", "c6", "d4", "d5"], "e5", "Echange")
+    judged = got["judged"]
+    assert judged["right"] and judged["off_chapter"] and judged["outcome"] == "counted"
+    assert judged["expected"] == ["exd5"] and judged["tried"]["san"] == "e5"
+    # The way on is the chapter's : the page takes 3.e5 back and the player plays 3.exd5.
+    assert got["played"]["san"] == "exd5"
+
+
+def test_the_reply_keeps_to_the_chapter(tmp_path: Path) -> None:
+    text = '[Event "Slave"]\n\n1. d4 d5 2. c4 c6 *\n\n[Event "Gambit"]\n\n1. d4 d5 2. c4 dxc4 *\n'
+    _store(tmp_path, text, color="white")
+    for n in range(3):  # whatever is due, the reply stays in the chapter
+        got = _white(tmp_path, ["d4", "d5"], "c4", "Gambit", n)
+        assert got["reply"]["san"] == "dxc4"
+
+
+@pytest.mark.parametrize(
+    ("moves", "chapter", "said"),
+    [
+        ([], "Inconnu", "Chapitre inconnu"),
+        (["e4", "c6", "d4", "d5", "e5"], "Echange", "sort du chapitre"),
+    ],
+    ids=["inconnu", "hors-chapitre"],
+)
+def test_a_chapter_refused_records_nothing(
+    tmp_path: Path, moves: list, chapter: str, said: str
+) -> None:
+    _store(tmp_path, WHITE_TWO, color="white")
+    with pytest.raises(review.ReviewRefused, match=said):
+        _white(tmp_path, moves, None, chapter)
+    assert not review.state_path(tmp_path, "stephane", "white").exists()
+
+
+def test_without_a_chapter_nothing_changes(tmp_path: Path) -> None:
+    _store(tmp_path, WHITE_TWO, color="white")
+    got = _white(tmp_path, ["e4", "c6", "d4", "d5"], "e5", None)
+    assert got["judged"]["right"] and not got["judged"]["off_chapter"]
+    assert got["judged"]["expected"] == ["e5", "exd5"] and got["played"]["san"] == "e5"

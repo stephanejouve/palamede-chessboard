@@ -4293,7 +4293,7 @@
             }
           }
         },
-        "description": "Les positions où c'est au joueur de jouer, par état : `new` (jamais vues), `due` (à revoir aujourd'hui), `waiting` (prochaine échéance plus tard), `mastered` (3 réussites des jours différents, hors file). `up_to_date` : rien de dû ni de neuf. Les transpositions comptent pour une seule position. 404 sans répertoire.",
+        "description": "Les positions où c'est au joueur de jouer, par état : `new` (jamais vues), `due` (à revoir aujourd'hui), `waiting` (prochaine échéance plus tard), `mastered` (3 réussites des jours différents, hors file). `up_to_date` : rien de dû ni de neuf. `chapters` : la même file par chapitre d'étude (« réviser ce chapitre », #147). Les transpositions comptent pour une seule position. 404 sans répertoire.",
         "security": [
           {
             "jetonJoueur": []
@@ -4395,7 +4395,7 @@
             }
           }
         },
-        "description": "Corps `{moves, move}` : `moves`, les coups joués depuis le départ (UCI ou SAN), chacun prévu par le répertoire ; `move`, le coup tenté quand c'est au joueur, `null` pour recevoir la réponse adverse. Le serveur juge (`judged` : juste ou non, coups attendus, effet sur la série), donne le coup avec lequel la ligne continue (`played`), joue la réponse adverse (`reply`, vers la position due la plus proche), dit si la ligne est finie (`end`) et la nomme (`opening` : code ECO et nom de la dernière position connue de la table d'ouvertures Lichess) ; `chapters` : les titres des chapitres d'étude des lignes encore devant, de moins en moins nombreux à mesure qu'on avance. Sur un raté, la page montre un instant la position atteinte (`judged.tried`), la rétablit et le joueur rejoue (#399) ; le bon coup rejoué le même jour ne compte pas. Un raté revient le lendemain ; un coup illisible, illégal ou hors du chemin du répertoire est un 422 sans effet sur la révision.",
+        "description": "Corps `{moves, move, chapter?}` : `moves`, les coups joués depuis le départ (UCI ou SAN), chacun prévu par le répertoire ; `move`, le coup tenté quand c'est au joueur, `null` pour recevoir la réponse adverse. Le serveur juge (`judged` : juste ou non, coups attendus, effet sur la série), donne le coup avec lequel la ligne continue (`played`), joue la réponse adverse (`reply`, vers la position due la plus proche), dit si la ligne est finie (`end`) et la nomme (`opening` : code ECO et nom de la dernière position connue de la table d'ouvertures Lichess) ; `chapters` : les titres des chapitres d'étude des lignes encore devant, de moins en moins nombreux à mesure qu'on avance. Sur un raté, la page montre un instant la position atteinte (`judged.tried`), la rétablit et le joueur rejoue (#399) ; le bon coup rejoué le même jour ne compte pas. `chapter` : la révision reste dans ce chapitre d'étude (réponses, chemin, fin de ligne, `expected`) ; le verdict reste celui du répertoire entier, et un coup juste qui quitte le chapitre (`judged.off_chapter`) est montré puis repris comme un raté. Chapitre inconnu ou position hors du chapitre : 422. Un raté revient le lendemain ; un coup illisible, illégal ou hors du chemin du répertoire est un 422 sans effet sur la révision.",
         "security": [
           {
             "jetonJoueur": []
@@ -5909,6 +5909,19 @@
               }
             ],
             "title": "Move"
+          },
+          "chapter": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter"
           }
         },
         "additionalProperties": false,
@@ -7171,6 +7184,42 @@
                   "null"
                 ],
                 "format": "date"
+              },
+              "chapters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "le titre du chapitre d'étude"
+                    },
+                    "positions": {
+                      "type": "integer"
+                    },
+                    "new": {
+                      "type": "integer"
+                    },
+                    "due": {
+                      "type": "integer"
+                    },
+                    "waiting": {
+                      "type": "integer"
+                    },
+                    "mastered": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "positions",
+                    "new",
+                    "due",
+                    "waiting",
+                    "mastered"
+                  ]
+                },
+                "description": "la file par chapitre d'étude, dans l'ordre de l'arbre"
               }
             },
             "required": [
@@ -7182,7 +7231,8 @@
               "waiting",
               "mastered",
               "up_to_date",
-              "next_due"
+              "next_due",
+              "chapters"
             ]
           },
           "lines": {
@@ -7805,6 +7855,42 @@
               "null"
             ],
             "format": "date"
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "le titre du chapitre d'étude"
+                },
+                "positions": {
+                  "type": "integer"
+                },
+                "new": {
+                  "type": "integer"
+                },
+                "due": {
+                  "type": "integer"
+                },
+                "waiting": {
+                  "type": "integer"
+                },
+                "mastered": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "name",
+                "positions",
+                "new",
+                "due",
+                "waiting",
+                "mastered"
+              ]
+            },
+            "description": "la file par chapitre d'étude, dans l'ordre de l'arbre"
           }
         },
         "required": [
@@ -7817,7 +7903,8 @@
           "waiting",
           "mastered",
           "up_to_date",
-          "next_due"
+          "next_due",
+          "chapters"
         ]
       },
       "RepertoireStep": {
@@ -7886,6 +7973,10 @@
                       }
                     ],
                     "description": "le coup tenté et la position atteinte : montrée un instant sur un raté"
+                  },
+                  "off_chapter": {
+                    "type": "boolean",
+                    "description": "juste, mais hors du chapitre révisé : montré puis repris comme un raté"
                   }
                 },
                 "required": [
@@ -7895,7 +7986,8 @@
                   "status",
                   "streak",
                   "needed",
-                  "tried"
+                  "tried",
+                  "off_chapter"
                 ]
               },
               {

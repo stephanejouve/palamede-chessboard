@@ -44,6 +44,16 @@ function repQueueText(q) {
   return 'à revoir ' + q.due + ' · nouvelles ' + q.new + ' · maîtrisées ' + q.mastered + '/' + q.positions;
 }
 
+// « Réviser ce chapitre » (#147, step 2b) : offered from two chapters on,
+// each with its own queue (server's ``chapters``).
+function repChapterSelect(color) {
+  const q = REP_QUEUES[color];
+  if (!q || !q.chapters || q.chapters.length < 2) return '';
+  return '<select data-rep-chapter title="Réviser un seul chapitre"><option value="">Tout le répertoire</option>'
+    + q.chapters.map(c => '<option value="' + escapeHtml(c.name) + '">' + escapeHtml(c.name)
+      + ' · à revoir ' + c.due + ' · nouvelles ' + c.new + '</option>').join('') + '</select>';
+}
+
 function repItem(color) {
   const s = REPERTOIRE[color];
   if (!s) return '<li class="imports-item"><span class="imports-meta">' + SIDE_NAMES[color] + ' : aucun répertoire</span></li>';
@@ -51,7 +61,7 @@ function repItem(color) {
     + '<span class="imports-meta">' + SIDE_NAMES[color] + ' · ' + s.lines + ' ligne' + (s.lines > 1 ? 's' : '')
     + ' · ' + escapeHtml(repQueueText(REP_QUEUES[color])) + '</span>'
     + '<span class="imports-actions"><button type="button" data-rep="read">Lire</button>'
-    + '<button type="button" data-rep="review">Réviser</button>'
+    + repChapterSelect(color) + '<button type="button" data-rep="review">Réviser</button>'
     + '<a href="' + repPath(color) + '" download>PGN</a>'
     + '<button type="button" data-rep="delete">Supprimer</button></span></li>';
 }
@@ -130,142 +140,6 @@ async function deleteRepertoire(color) {
   await loadRepertoire();
 }
 
-// -- the review on the board ---------------------------------------------------
-
-function reviewPlayable() {
-  if (!REVIEW || REVIEW.busy || REVIEW.done || idx !== POS.length - 1) return false;
-  return fenTurn(POS[idx].fen) === REVIEW.color[0];
-}
-
-// The outcome of a move for the position's series (server's ``judged``).
-const REVIEW_OUTCOMES = {
-  counted: j => 'Juste. Série ' + j.streak + '/' + j.needed + ', des jours différents.',
-  same_day: () => 'Juste (déjà comptée aujourd\'hui).',
-  mastered: j => 'Juste : position maîtrisée (' + j.needed + ' jours différents).',
-  reset: j => 'Pas ce coup : le répertoire prévoit ' + j.expected.join(' ou ') + '. Rejouez-le (à revoir demain).',
-};
-// The right move played again after a miss : it does not count (#399).
-const REVIEW_RETRIED = 'Juste. Le raté reste compté : cette position revient demain.';
-
-function reviewHtml(r) {
-  const head = '<span class="drill-title">Révision · ' + SIDE_NAMES[r.color] + ' · justes ' + r.right
-    + ' · ratés ' + r.wrong + '</span>';
-  const said = r.note ? '<span class="drill-note' + (r.error ? ' err' : '') + '">' + escapeHtml(r.note) + '</span>' : '';
-  const ask = !r.done && reviewPlayable() ? '<span class="drill-note">À vous : le coup des ' + SIDE_NAMES[r.color] + '.</span>' : '';
-  const end = r.done ? '<span class="drill-ok">Fin de la ligne.</span>' : '';
-  return head + said + ask + end
-    + '<button type="button" data-review="again">' + (r.done ? 'Ligne suivante' : 'Recommencer') + '</button>'
-    + '<button type="button" data-review="stop">Arrêter</button>';
-}
-
-function renderReview() {
-  reviewBand.hidden = !REVIEW;
-  if (REVIEW) reviewBand.innerHTML = reviewHtml(REVIEW);
-  renderOpeningTrail();  // the line's name lives in the trail, above the comments (#147)
-}
-
-function reviewPush(move) {
-  const before = POS[POS.length - 1].fen;
-  // The promotion piece is kept : the line is sent back in UCI (review #392).
-  POS.push({ fen: move.fen, san: move.san, color: fenTurn(before), from: move.uci.slice(0, 2), to: move.uci.slice(2, 4), promo: move.uci.slice(4) });
-  idx = POS.length - 1;
-  draw(); list(); upd(); renderReview();
-}
-
-function reviewMoves() { return POS.slice(1).map(p => p.from + p.to + (p.promo || '')); }
-
-// One step : the line's start or the player's move ; the server judges.
-// ``settle`` gets the move's verdict (#396) : ``{ok: true}`` once the move is
-// shown, a miss included (Chessconnect's rule for a puzzle), else
-// ``{ok: false, message}``.
-async function reviewStep(uci, settle = () => {}) {
-  const r = REVIEW;
-  const moves = reviewMoves();
-  r.busy = true;
-  const got = await repFetch('POST', repPath(r.color) + '/review/step', { moves, move: uci });
-  if (REVIEW !== r) { settle(EXERCISE_STOPPED); return; }  // stopped or restarted meanwhile
-  r.busy = false;
-  if (!got.ok) {
-    r.note = 'Coup refusé : ' + got.detail + '.'; r.error = true; draw(); renderReview();
-    settle({ ok: false, message: r.note });
-    return;
-  }
-  const s = got.data;
-  if (s.judged) {
-    r.error = !s.judged.right;
-    if (!s.judged.right) { await reviewShowMiss(r, s.judged, settle); return; }
-    if (r.retrying) { r.retrying = false; r.note = REVIEW_RETRIED; }
-    else { r.right += 1; r.note = REVIEW_OUTCOMES[s.judged.outcome](s.judged); }
-    reviewPush(s.played);
-    settle({ ok: true });
-  }
-  if (s.reply) {
-    r.busy = true;
-    await new Promise(done => setTimeout(done, REVIEW_PAUSE_MS));
-    if (REVIEW !== r) return;
-    r.busy = false;
-    reviewPush(s.reply);
-  }
-  r.opening = s.opening;  // a miss returned before : its line is not the one shown
-  r.chapters = s.chapters;
-  r.done = s.end;
-  renderReview(); draw();
-}
-
-// A miss (#399) : the position it led to is shown a moment, then taken back,
-// and the player plays again ; the line goes on only with the right move.
-// Same rule as Chessconnect's for a puzzle, whatever the device.
-// The miss is played, then taken back with the same gameId : the eBoard
-// guides the piece back to its square (#396).
-async function reviewShowMiss(r, judged, settle) {
-  r.wrong += 1; r.retrying = true;
-  r.note = REVIEW_OUTCOMES[judged.outcome](judged);
-  r.busy = true;
-  reviewPush(judged.tried);
-  settle({ ok: true });
-  await new Promise(done => setTimeout(done, REVIEW_MISS_MS));
-  if (REVIEW !== r) return;
-  POS.pop();
-  idx = POS.length - 1;
-  r.busy = false;
-  draw(); list(); upd(); renderReview();
-}
-
-// The board leaves the game shown : a review plays from the start position.
-function startReview(color) {
-  leaveRead();  // the reading mode gives way (#407)
-  if (IMPORT_ID) closeImport();
-  CURRENT_GAME = ''; gameIdInput.value = '';
-  CLOCK = null; COMMENTS = [];
-  clocksBox.style.display = 'none';
-  startEventStream();  // closes the previous one, opens none (no game)
-  refreshExerciseBand('');
-  REVIEW = { color, opening: null, chapters: [], right: 0, wrong: 0, note: '', error: false, busy: false, done: false, retrying: false, run: ++EXERCISE_RUN };
-  POS = [{ fen: START_FEN }]; idx = 0; lastResult = '*'; userPinned = false;
-  ORIENT = color; applyOrientation(); updateUrl();
-  document.getElementById('hdr-meta').textContent = 'Révision du répertoire · ' + SIDE_NAMES[color];
-  document.getElementById('engine').innerHTML = REP_ENGINE;
-  document.getElementById('pulse').classList.add('off');
-  document.getElementById('liveStatus').textContent = 'Révision · privée';
-  draw(); list(); upd(); renderReview();
-  reviewStep(null);
-}
-
-function leaveReview() {
-  if (!REVIEW) return;
-  REVIEW = null;
-  renderReview();
-  loadRepertoire();
-}
-
-// Called first by the board's drop hook : true when the review took the move.
-function reviewDrop(uci) {
-  if (!REVIEW) return false;
-  if (reviewPlayable()) reviewStep(uci);
-  else draw();  // not the moment : the piece goes back
-  return true;
-}
-
 repForm.addEventListener('submit', async ev => {
   ev.preventDefault();
   const pgn = (await repPgnText()).trim();
@@ -279,16 +153,10 @@ repBody.addEventListener('click', ev => {
   const button = ev.target.closest('[data-rep]');
   const item = ev.target.closest('[data-color]');
   if (!button || !item) return;
-  if (button.dataset.rep === 'review') startReview(item.dataset.color);
+  const chosen = item.querySelector('[data-rep-chapter]');
+  if (button.dataset.rep === 'review') startReview(item.dataset.color, (chosen && chosen.value) || null);
   else if (button.dataset.rep === 'read') startRead(item.dataset.color);
   else deleteRepertoire(item.dataset.color);
-});
-
-reviewBand.addEventListener('click', ev => {
-  const button = ev.target.closest('[data-review]');
-  if (!button || !REVIEW) return;
-  if (button.dataset.review === 'again') startReview(REVIEW.color);
-  else { leaveReview(); closeImport(); }
 });
 
 repBox.addEventListener('toggle', () => { if (repBox.open) loadRepertoire(); });

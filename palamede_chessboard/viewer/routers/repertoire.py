@@ -16,7 +16,7 @@
   of the colour goes with it.
 * ``GET /api/me/repertoire/{color}/review`` — the review queue (step 3b) :
   positions new, due, waiting, mastered.
-* ``POST /api/me/repertoire/{color}/review/step`` — body ``{moves, move}`` :
+* ``POST /api/me/repertoire/{color}/review/step`` — body ``{moves, move, chapter?}`` :
   the server replays ``moves``, judges ``move`` and plays the opponent's
   reply (:mod:`palamede_chessboard.repertoire_review`). A move unreadable,
   illegal or off the repertoire's path is a 422 and counts for nothing.
@@ -64,6 +64,8 @@ class ReviewStep(BaseModel):
 
     moves: list[str] = Field(default_factory=list, max_length=repertoire_review.MAX_PLIES)
     move: str | None = Field(default=None, max_length=16)
+    #: Keep to one study chapter (#147, step 2b) ; ``None`` : the whole repertoire.
+    chapter: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 def _etag(version: str) -> str:
@@ -190,6 +192,8 @@ def _add_review_routes(router: APIRouter) -> None:
     def my_review_step(color: Color, payload: ReviewStep, request: Request) -> dict:
         who = player_of_token(request)["player"]
         try:
-            return repertoire_review.step(_games_dir(), who, color, payload.moves, payload.move)
+            return repertoire_review.step(
+                _games_dir(), who, color, payload.moves, payload.move, chapter=payload.chapter
+            )
         except repertoire.RepertoireError as exc:
             raise _refused(exc) from exc
