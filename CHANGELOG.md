@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.44.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.43.0...v0.44.0) (2026-12-26)
+
+
+### Features
+
+* **coach:** the coach reads the player's repertoire, lines and positions ([#407](https://github.com/stephanejouve/palamede-chessboard/issues/407)) ([#412](https://github.com/stephanejouve/palamede-chessboard/issues/412)) ([a439f0e](https://github.com/stephanejouve/palamede-chessboard/commit/a439f0ed656662ab9403d1ebc5e295cb99463aa6))
+* **viewer:** « Copier la ligne », the line shown as PGN on the clipboard ([#413](https://github.com/stephanejouve/palamede-chessboard/issues/413)) ([23b1f0b](https://github.com/stephanejouve/palamede-chessboard/commit/23b1f0bf2289fbeb96aa4f63c24e7ee8c7aab214))
+
+
+### Tests
+
+* **coach:** guard explain's NOT_FOUND and bound the FEN in MCP too ([#407](https://github.com/stephanejouve/palamede-chessboard/issues/407)) ([#415](https://github.com/stephanejouve/palamede-chessboard/issues/415)) ([a78cb35](https://github.com/stephanejouve/palamede-chessboard/commit/a78cb35b10179a6750411ef2ccdd9e1b6afaac32))
+
 ## [0.43.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.42.0...v0.43.0) (2026-12-25)
 
 
