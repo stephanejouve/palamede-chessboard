@@ -25,6 +25,11 @@ the review works on **positions** :
 * **The reply** the server plays leads, among the repertoire's replies, to
   the nearest position due, else never seen, else the first one (search by
   position, each visited once : transpositions are not explored twice).
+* **One chapter** (#147, step 2b) : a review may keep to one study chapter
+  (:mod:`.repertoire_chapters`). The verdict is the whole repertoire's (the
+  schedule stays true) ; the replies, the way and the end keep to the
+  chapter, and a right move leaving it is shown, then taken back like a
+  miss (``off_chapter``) : the player plays the chapter's.
 * **Stored** in ``review_{color}.json`` next to the repertoire, ``0600``,
   written atomically under a lock, with the version of the repertoire it was
   computed on. After a new import the state is **reconciled** : positions
@@ -49,6 +54,8 @@ from palamede_chessboard import _atomic, openings, repertoire, repertoire_chapte
 from palamede_chessboard.drill_progress import today
 
 MASTERY = 3
+#: The start of every repertoire : the position where all its chapters pass.
+START = chess.Board().epd()
 #: Days to the next review after the 1st and the 2nd success ; the 3rd masters.
 INTERVALS = (1, 3)
 #: Moves a client may send : far beyond any opening line.
@@ -80,6 +87,15 @@ class Tree:
     @property
     def questions(self) -> set[str]:
         return {epd for epd in self.edges if self.is_mine(epd)}
+
+    def within(self, chapter: str | None, epd: str) -> bool:
+        """``epd`` is on a line of ``chapter`` ; always, without a chapter."""
+        return chapter is None or chapter in self.chapters.get(epd, ())
+
+    def onward(self, chapter: str | None, epd: str) -> dict[str, str]:
+        """The planned moves from ``epd`` that stay in ``chapter`` : ``{uci: epd}``."""
+        moves = self.edges.get(epd, {})
+        return {uci: after for uci, after in moves.items() if self.within(chapter, after)}
 
 
 #: NAGs of a move to avoid : « ? », « ?? », « ?! ». « !? » stays a move to play.
@@ -200,10 +216,12 @@ def overview(games_dir: Path, player_id: str, color: str, *, day: date | None = 
     tree = load(games_dir, player_id, color)
     items = _items(state_path(games_dir, player_id, color), tree)
     stamp = (day or today()).isoformat()
-    counts = dict.fromkeys(("new", "due", "waiting", "mastered"), 0)
-    for epd in tree.questions:
-        counts[_status(items.get(epd), stamp)] += 1
+    counts = _counts(tree.questions, items, stamp)
     waiting = [i["due"] for i in items.values() if _status(i, stamp) == "waiting"]
+    chapters = []
+    for name in tree.chapters.get(START, ()):
+        mine = {q for q in tree.questions if tree.within(name, q)}
+        chapters.append({"name": name, "positions": len(mine), **_counts(mine, items, stamp)})
     return {
         "color": color,
         "version": tree.version,
@@ -211,7 +229,16 @@ def overview(games_dir: Path, player_id: str, color: str, *, day: date | None = 
         **counts,
         "up_to_date": counts["new"] == counts["due"] == 0,
         "next_due": min(waiting, default=None),
+        "chapters": chapters,
     }
+
+
+def _counts(questions: set[str], items: dict, stamp: str) -> dict[str, int]:
+    """How many of ``questions`` are new, due, waiting, mastered ; with their total."""
+    counts = dict.fromkeys(("new", "due", "waiting", "mastered"), 0)
+    for epd in questions:
+        counts[_status(items.get(epd), stamp)] += 1
+    return counts
 
 
 # -- choosing the way --------------------------------------------------------
@@ -232,11 +259,17 @@ def _distance(tree: Tree, start: str, targets: set[str]) -> int | None:
     return None
 
 
-def _toward(tree: Tree, epd: str, moves: Iterable[str], items: dict, day: str) -> str:
-    """Among ``moves`` from ``epd``, the one nearest a due, else a new, position."""
+def _toward(
+    tree: Tree, epd: str, moves: Iterable[str], items: dict, day: str, chapter: str | None = None
+) -> str:
+    """Among ``moves`` from ``epd``, the one nearest a due, else a new, position (of ``chapter``)."""
     choices = sorted(moves)
     for wanted in ("due", "new"):
-        targets = {q for q in tree.questions if _status(items.get(q), day) == wanted}
+        targets = {
+            q
+            for q in tree.questions
+            if _status(items.get(q), day) == wanted and tree.within(chapter, q)
+        }
         reach = [
             (d, uci)
             for uci in choices
@@ -285,12 +318,15 @@ def _move(board: chess.Board, uci: str) -> dict:
     return {"uci": uci, "san": board.san(move), "fen": after.fen()}
 
 
-def _reply(tree: Tree, board: chess.Board, items: dict, day: str) -> dict | None:
-    """The opponent's move, pushed on ``board`` ; ``None`` where the line ends."""
+def _reply(
+    tree: Tree, board: chess.Board, items: dict, day: str, chapter: str | None
+) -> dict | None:
+    """The opponent's move, pushed on ``board`` ; ``None`` where the line (of ``chapter``) ends."""
     epd = board.epd()
-    if tree.is_mine(epd) or epd not in tree.edges:
+    onward = tree.onward(chapter, epd)
+    if tree.is_mine(epd) or not onward:
         return None
-    uci = _toward(tree, epd, tree.edges[epd], items, day)
+    uci = _toward(tree, epd, onward, items, day, chapter)
     shown = _move(board, uci)
     board.push_uci(uci)
     return shown
@@ -304,6 +340,7 @@ def step(
     move: str | None,
     *,
     day: date | None = None,
+    chapter: str | None = None,
 ) -> dict:
     """Judge ``move`` after ``moves`` (``None`` : only the opponent's turn to play).
 
@@ -317,7 +354,11 @@ def step(
     ``chapters``, the study chapters of the lines still ahead of it.
     """
     tree = load(games_dir, player_id, color)
+    if chapter is not None and chapter not in tree.chapters.get(START, ()):
+        raise ReviewRefused(f"Chapitre inconnu dans ce répertoire : « {chapter} »")
     board = _replay(tree, moves)
+    if not tree.within(chapter, board.epd()):
+        raise ReviewRefused("Cette position sort du chapitre : reprenez la ligne au début")
     when = day or today()
     stamp = when.isoformat()
     path = state_path(games_dir, player_id, color)
@@ -325,9 +366,9 @@ def step(
     with _updating(path, tree) as items:
         judged = played = None
         if move is not None:
-            judged, played = _answer(tree, board, move, items, when)
-        reply = _reply(tree, board, items, stamp)
-        end = board.epd() not in tree.edges
+            judged, played = _answer(tree, board, move, items, when, chapter)
+        reply = _reply(tree, board, items, stamp, chapter)
+        end = not tree.onward(chapter, board.epd())
     return {
         "judged": judged,
         "played": played,
@@ -339,9 +380,14 @@ def step(
 
 
 def _answer(
-    tree: Tree, board: chess.Board, text: str, items: dict, when: date
+    tree: Tree, board: chess.Board, text: str, items: dict, when: date, chapter: str | None
 ) -> tuple[dict, dict]:
-    """Judge the player's move and push the move the line goes on with."""
+    """Judge the player's move and push the move the line goes on with.
+
+    Judged on the whole repertoire ; ``expected`` and the way on keep to
+    ``chapter``, and a right move leaving it is ``off_chapter`` : shown, then
+    taken back, the player plays the chapter's.
+    """
     epd = board.epd()
     if epd not in tree.edges:
         raise ReviewRefused("Fin de la ligne : plus rien à jouer ici")
@@ -354,8 +400,12 @@ def _answer(
     item = items.setdefault(epd, _blank())
     outcome = _judge(item, right, when)
     stamp = when.isoformat()
-    goes_on = tried if right else _toward(tree, epd, planned, items, stamp)
-    expected = sorted(board.san(chess.Move.from_uci(uci)) for uci in planned)
+    onward = tree.onward(chapter, epd) or planned
+    off_chapter = right and tried not in onward
+    goes_on = (
+        tried if right and not off_chapter else _toward(tree, epd, onward, items, stamp, chapter)
+    )
+    expected = sorted(board.san(chess.Move.from_uci(uci)) for uci in onward)
     judged = {
         "right": right,
         "expected": expected,
@@ -364,6 +414,7 @@ def _answer(
         "streak": item["streak"],
         "needed": MASTERY,
         "tried": shown,
+        "off_chapter": off_chapter,
     }
     played = _move(board, goes_on)
     board.push_uci(goes_on)

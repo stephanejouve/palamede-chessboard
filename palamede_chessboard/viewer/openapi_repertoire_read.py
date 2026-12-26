@@ -64,6 +64,18 @@ _STRUCTURE = _obj(
     ["key", "name", "owner", "plans"],
 )
 
+#: The review's queue, chapter by chapter (#147, step 2b) : what « réviser ce chapitre » offers.
+REVIEW_CHAPTERS = {
+    "type": "array",
+    "items": _obj(
+        {
+            "name": {"type": "string", "description": "le titre du chapitre d'étude"},
+            **{k: {"type": "integer"} for k in ("positions", "new", "due", "waiting", "mastered")},
+        },
+        ["name", "positions", "new", "due", "waiting", "mastered"],
+    ),
+    "description": "la file par chapitre d'étude, dans l'ordre de l'arbre",
+}
 #: The study chapters (the PGN's titles) of a line's end, or of the lines through a position.
 CHAPTERS = {"type": "array", "items": {"type": "string"}}
 
@@ -79,6 +91,7 @@ SCHEMAS: dict[str, dict] = {
                     **{k: {"type": "integer"} for k in ("new", "due", "waiting", "mastered")},
                     "up_to_date": {"type": "boolean"},
                     "next_due": {"type": ["string", "null"], "format": "date"},
+                    "chapters": REVIEW_CHAPTERS,
                 },
                 [
                     "color",
@@ -90,6 +103,7 @@ SCHEMAS: dict[str, dict] = {
                     "mastered",
                     "up_to_date",
                     "next_due",
+                    "chapters",
                 ],
             ),
             "lines": {

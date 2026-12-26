@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from palamede_chessboard.viewer.openapi_repertoire_read import CHAPTERS, OPENING
+from palamede_chessboard.viewer.openapi_repertoire_read import CHAPTERS, OPENING, REVIEW_CHAPTERS
 from palamede_chessboard.viewer.openapi_repertoire_read import SCHEMAS as READ_SCHEMAS
 from palamede_chessboard.viewer.openapi_schemas import _obj, ref
 
@@ -78,12 +78,13 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "Les positions où c'est au joueur de jouer, par état : `new` (jamais vues), `due` "
         "(à revoir aujourd'hui), `waiting` (prochaine échéance plus tard), `mastered` (3 "
         "réussites des jours différents, hors file). `up_to_date` : rien de dû ni de neuf. "
+        "`chapters` : la même file par chapitre d'étude (« réviser ce chapitre », #147). "
         "Les transpositions comptent pour une seule position. 404 sans répertoire.",
         _TAG,
     ),
     ("post", _STEP): (
         "Une étape de révision",
-        "Corps `{moves, move}` : `moves`, les coups joués depuis le départ (UCI ou SAN), chacun "
+        "Corps `{moves, move, chapter?}` : `moves`, les coups joués depuis le départ (UCI ou SAN), chacun "
         "prévu par le répertoire ; `move`, le coup tenté quand c'est au joueur, `null` pour "
         "recevoir la réponse adverse. Le serveur juge (`judged` : juste ou non, coups attendus, "
         "effet sur la série), donne le coup avec lequel la ligne continue (`played`), joue la "
@@ -92,6 +93,10 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "de la table d'ouvertures Lichess) ; `chapters` : les titres des chapitres d'étude des "
         "lignes encore devant, de moins en moins nombreux à mesure qu'on avance. Sur un raté, la page montre un instant la position atteinte (`judged.tried`), "
         "la rétablit et le joueur rejoue (#399) ; le bon coup rejoué le même jour ne compte pas. "
+        "`chapter` : la révision reste dans ce chapitre d'étude (réponses, chemin, fin de "
+        "ligne, `expected`) ; le verdict reste celui du répertoire entier, et un coup juste qui "
+        "quitte le chapitre (`judged.off_chapter`) est montré puis repris comme un raté. "
+        "Chapitre inconnu ou position hors du chapitre : 422. "
         "Un raté revient le lendemain ; un coup illisible, illégal ou hors du "
         "chemin du répertoire est un 422 sans effet sur la révision.",
         _TAG,
@@ -220,8 +225,12 @@ _JUDGED = _obj(
             "allOf": [_MOVE],
             "description": "le coup tenté et la position atteinte : montrée un instant sur un raté",
         },
+        "off_chapter": {
+            "type": "boolean",
+            "description": "juste, mais hors du chapitre révisé : montré puis repris comme un raté",
+        },
     },
-    ["right", "expected", "outcome", "status", "streak", "needed", "tried"],
+    ["right", "expected", "outcome", "status", "streak", "needed", "tried", "off_chapter"],
 )
 
 SCHEMAS: dict[str, dict] = {
@@ -253,6 +262,7 @@ SCHEMAS: dict[str, dict] = {
             **{k: {"type": "integer"} for k in ("new", "due", "waiting", "mastered")},
             "up_to_date": {"type": "boolean"},
             "next_due": {"type": ["string", "null"], "format": "date"},
+            "chapters": REVIEW_CHAPTERS,
         },
         [
             "player",
@@ -265,6 +275,7 @@ SCHEMAS: dict[str, dict] = {
             "mastered",
             "up_to_date",
             "next_due",
+            "chapters",
         ],
     ),
     "RepertoireStep": _obj(

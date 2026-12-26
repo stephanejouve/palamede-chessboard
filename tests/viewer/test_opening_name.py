@@ -21,7 +21,7 @@ def _body(source: str, name: str) -> str:
 
 
 TRAIL = _js("_opening_trail.js.jinja")
-REP = _js("_repertoire.js.jinja")
+REP = _js("_repertoire.js.jinja") + _js("_review.js.jinja")
 READ = _js("_rep_read.js.jinja")
 RENDER = _js("_render.js.jinja")
 
@@ -76,7 +76,7 @@ def test_the_bands_no_longer_carry_the_name() -> None:
 
 def test_a_miss_does_not_rename_the_line_shown() -> None:
     body = _body(REP, "reviewStep")
-    miss = body.index("await reviewShowMiss(r, s.judged, settle); return;")
+    miss = body.index("await reviewShowMiss(r, s.judged, settle, true); return;")
     named = body.index("r.opening = s.opening;")
     assert miss < named < body.index("r.chapters = s.chapters;") < body.index("r.done = s.end;")
 

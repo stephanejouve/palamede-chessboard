@@ -240,3 +240,22 @@ def test_the_depth_is_a_field_of_the_import(client: TestClient, tokens: dict) ->
     for bad in (0, 10_000):
         r = client.post(MERGE, json={"pgn": long, "max_ply": bad}, headers=auth)
         assert r.status_code == 422
+
+
+def test_a_review_step_may_keep_to_one_chapter(client: TestClient, tokens: dict) -> None:
+    study = (
+        '[Event "Avance"]\n\n1. e4 c6 2. d4 d5 3. e5 Bf5 *\n\n'
+        '[Event "Echange"]\n\n1. e4 c6 2. d4 d5 3. exd5 cxd5 *\n'
+    )
+    assert _put(client, tokens["stephane"], study).status_code == 200
+    auth = _auth(tokens["stephane"])
+    queue = client.get(BLACK + "/review", headers=auth).json()
+    assert [c["name"] for c in queue["chapters"]] == ["Avance", "Echange"]
+    body = {"moves": ["e4", "c6", "d4"], "move": "d5", "chapter": "Echange"}
+    got = client.post(BLACK + "/review/step", headers=auth, json=body)
+    assert got.status_code == 200, got.text
+    assert got.json()["reply"]["san"] == "exd5"
+    unknown = client.post(BLACK + "/review/step", headers=auth, json={**body, "chapter": "Nulle"})
+    assert unknown.status_code == 422 and "Chapitre inconnu" in unknown.json()["detail"]
+    empty = client.post(BLACK + "/review/step", headers=auth, json={**body, "chapter": ""})
+    assert empty.status_code == 422

@@ -23,7 +23,7 @@ def _body(source: str, name: str) -> str:
 
 ADAPTER = _js("_chessconnect.js.jinja")
 PLAY = _js("_play.js.jinja")
-REVIEW = _js("_repertoire.js.jinja")
+REVIEW = _js("_repertoire.js.jinja") + _js("_review.js.jinja")
 DRILL = _js("_drill.js.jinja")
 BOARD = _js("_board.js.jinja")
 
