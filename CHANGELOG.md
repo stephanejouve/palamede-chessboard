@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.46.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.45.0...v0.46.0) (2026-12-27)
+
+
+### Features
+
+* **viewer:** arbre de variantes du répertoire, avec badges des coups à éviter ([#420](https://github.com/stephanejouve/palamede-chessboard/issues/420)) ([7c07325](https://github.com/stephanejouve/palamede-chessboard/commit/7c073253dd7a41831b86ebebb0b91899979b03d6))
+
 ## [0.45.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.44.0...v0.45.0) (2026-12-26)
 
 
