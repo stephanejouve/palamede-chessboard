@@ -51,10 +51,27 @@ async function fetchOpenings(key, fens) {
   renderOpeningTrail();
 }
 
+// In a review, the chapter reviewed is chosen there too (#147, step 4 : the
+// trail's chapter menu is active, the owner's choice of 26/12) : from two
+// chapters on, changing it starts the review again on the one chosen.
+function chapterPickHtml() {
+  const q = REVIEW && REP_QUEUES[REVIEW.color];
+  if (!q || !q.chapters || q.chapters.length < 2) return '';
+  const option = (value, label) => '<option value="' + escapeHtml(value) + '"'
+    + ((REVIEW.chapter || '') === value ? ' selected' : '') + '>' + escapeHtml(label) + '</option>';
+  return '<label class="opening-pick">Réviser<select data-trail-chapter>'
+    + option('', 'Tout le répertoire') + q.chapters.map(c => option(c.name, c.name)).join('') + '</select></label>';
+}
+
+openingTrail.addEventListener('change', ev => {
+  const pick = ev.target.closest('[data-trail-chapter]');
+  if (pick && REVIEW) startReview(REVIEW.color, pick.value || null);
+});
+
 // Called by upd() and renderReview() : the trail follows the position shown.
 function renderOpeningTrail() {
   const here = openingHere();
-  const html = openingHtml(here.opening, here.chapters);
+  const html = openingHtml(here.opening, here.chapters) + chapterPickHtml();
   openingTrail.hidden = !html;
   openingTrail.innerHTML = html;
 }

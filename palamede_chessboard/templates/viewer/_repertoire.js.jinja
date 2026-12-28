@@ -68,6 +68,7 @@ function repItem(color) {
 
 function renderRepertoire() {
   repBox.hidden = !signedIn();
+  document.getElementById('repertoire-import').hidden = repBox.hidden;  // in the drawer (#147, step 4)
   if (repBox.hidden) return;
   repBody.innerHTML = '<ul class="imports-list">' + ['white', 'black'].map(repItem).join('') + '</ul>';
 }

@@ -79,6 +79,8 @@ function renderRead() {
 async function startRead(color) {
   const got = await repFetch('GET', repPath(color) + '/tree');
   if (!got.ok) { repSay('Lecture impossible : ' + got.detail + '.', true); return; }
+  showTab('study');
+  openDrawer(false);
   leaveReview();
   if (IMPORT_ID) closeImport();
   CURRENT_GAME = ''; gameIdInput.value = '';

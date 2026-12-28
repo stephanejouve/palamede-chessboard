@@ -24,6 +24,7 @@ MARKERS = {
     "_repertoire.js": "function repItem(color)",
     "_review.js": "function startReview(color",
     "_rep_read.js": "async function startRead(color)",
+    "_layout.js": "function showTab(name)",
     "_variation_tree.js": "function variationTreeHtml(root, active)",
     "_opening_trail.js": "function renderOpeningTrail()",
     "_copy_line.js": "async function copyLine()",
