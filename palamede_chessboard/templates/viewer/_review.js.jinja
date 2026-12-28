@@ -165,6 +165,7 @@ function leaveReview() {
   if (!REVIEW) return;
   REVIEW = null;
   if (!gameId() && !IMPORT_ID) setIdle();
+  updateUrl();  // the mode leaves the URL
   renderReview();
   loadRepertoire();
 }

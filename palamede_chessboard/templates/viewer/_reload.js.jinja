@@ -1,0 +1,47 @@
+// A reload keeps the mode shown (smoke 0.47.0, 28/12). A review or a read
+// named in the URL — ``review`` / ``chapter``, ``read`` / ``path``, written
+// by updateUrl — is opened again once the session is known : a review on a
+// new line of the same colour and chapter (it holds no state to resume, the
+// server judges each step afresh), a read on the same position. The
+// orientation is in the URL already (``orient``). The repertoire is a
+// player's : with nobody signed in, the mode is dropped.
+const URL_MODE = (() => {
+  const color = c => (['white', 'black'].includes(c) ? c : '');
+  const path = (params.get('path') || '').split('.').filter(s => /^\d{1,3}$/.test(s)).map(Number);
+  return { review: color(params.get('review')), chapter: params.get('chapter') || null, read: color(params.get('read')), path };
+})();
+let URL_MODE_PENDING = URL_MODE.review || URL_MODE.read ? URL_MODE : null;
+
+// The deepest prefix of ``path`` the tree holds : a stale link never breaks the read.
+function readValidPath(path) {
+  const out = [];
+  let node = REP_READ.tree;
+  for (const k of path) {
+    if (!node.children[k]) break;
+    out.push(k);
+    node = node.children[k];
+  }
+  return out;
+}
+
+async function restoreMode() {
+  const m = URL_MODE_PENDING;
+  URL_MODE_PENDING = null;
+  if (m.review) {
+    await loadRepertoire();  // the chapter menu reads the queue
+    startReview(m.review, m.chapter);
+    return;
+  }
+  await startRead(m.read);
+  if (!REP_READ || !m.path.length) return;
+  const path = readValidPath(m.path);
+  readLine(path);
+  idx = path.length; userPinned = true;
+  draw(); list(); upd();
+}
+
+document.addEventListener('palamede-session', () => {
+  if (!URL_MODE_PENDING) return;
+  if (signedIn()) { restoreMode(); return; }
+  if (KEY_WHO.state === 'none' || KEY_WHO.state === 'refused') URL_MODE_PENDING = null;
+});

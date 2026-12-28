@@ -73,6 +73,7 @@ function readHtml() {
 function renderRead() {
   readBand.hidden = !REP_READ;
   if (REP_READ && POS[idx]) readBand.innerHTML = readHtml();
+  if (REP_READ) updateUrl();  // the position read, kept for a reload
 }
 
 // The board leaves the game shown, as for a review : the tree is private.
@@ -102,6 +103,7 @@ function leaveRead() {
   if (!REP_READ) return;
   REP_READ = null;
   if (!gameId() && !IMPORT_ID) setIdle();
+  updateUrl();  // the mode leaves the URL
   renderRead();
 }
 
