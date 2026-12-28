@@ -101,6 +101,7 @@ async function startRead(color) {
 function leaveRead() {
   if (!REP_READ) return;
   REP_READ = null;
+  if (!gameId() && !IMPORT_ID) setIdle();
   renderRead();
 }
 

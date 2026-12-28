@@ -104,7 +104,7 @@ function closeImport() {
   document.getElementById('moves').innerHTML = '';
   document.getElementById('hdr-meta').textContent = '—';
   document.getElementById('engine').innerHTML = '<h3>Analyse Stockfish</h3><div class="empty">—</div>';
-  document.getElementById('liveStatus').textContent = '—';
+  if (!gameId()) setIdle();
   updateUrl(); upd(); renderImports();
 }
 

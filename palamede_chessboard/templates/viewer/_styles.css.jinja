@@ -247,7 +247,11 @@
   .imports-list { list-style: none; padding: 0; margin: 8px 0 0 0; }
   .imports-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--border); }
   .imports-item.current { border-left: 3px solid var(--accent); padding-left: 6px; }
-  .imports-actions { display: flex; gap: 6px; align-items: center; }
+  .imports-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  .imports-actions select, .opening-trail .opening-pick select { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab-panel { overflow-x: hidden; }
+  .moves-note { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+  .moves-note button { margin-left: 4px; font-size: 12px; }
   .imports-badge { color: var(--accent); font-weight: 600; }
   .coach-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .coach-error { color: var(--warning); margin-top: 6px; }

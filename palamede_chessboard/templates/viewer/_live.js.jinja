@@ -80,6 +80,7 @@ function renderElo(j) {
 }
 
 if (gameId()) resetAndPoll();
+else if (!IMPORT_ID) setIdle();
 pollElo();  // viewer-wide, independent of game_id
 // Polling is kept as a safety net for the case where SSE is blocked
 // (proxy, adblocker, network). Slower cadence than pre-SSE (was 2s).

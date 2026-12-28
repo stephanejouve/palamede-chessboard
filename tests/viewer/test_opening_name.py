@@ -48,7 +48,11 @@ def test_the_chapters_follow_the_trail_a_few_at_most() -> None:
 
 def test_each_mode_gives_its_own_name() -> None:
     body = _body(TRAIL, "openingHere")
-    assert "if (REVIEW) return { opening: REVIEW.opening, chapters: REVIEW.chapters };" in body
+    # A chapter chosen is said once, by the trail's menu (smoke 0.47.0).
+    assert (
+        "if (REVIEW) return { opening: REVIEW.opening, chapters: REVIEW.chapter ? [] : REVIEW.chapters };"
+        in body
+    )
     assert "readOpening(), chapters: readChapters(POS[idx].node)" in body
     assert "return { opening: gameOpening(), chapters: [] };" in body
 

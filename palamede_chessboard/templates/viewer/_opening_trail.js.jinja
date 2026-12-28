@@ -4,7 +4,7 @@
 // in a review or a read, the study chapters of the lines still ahead (the
 // PGN's own titles), fewer as the line goes deeper.
 const openingTrail = document.getElementById('opening-trail');
-const OPENING_CHAPTERS_SHOWN = 3;
+const OPENING_CHAPTERS_SHOWN = 2;  // then « +N autres » (smoke 0.47.0)
 // A game's names ply by ply, for the line they were asked for (POST /api/openings).
 let GAME_OPENINGS = { key: '', names: [] };
 // The most positions a request names (the server's bound) : beyond, no name.
@@ -15,14 +15,16 @@ function openingHtml(o, chapters) {
     + escapeHtml(o.eco) + ' · ' + o.name.split(/: |, /).map(escapeHtml).join(' › ') + '</span>' : '';
   const names = chapters || [];
   if (!names.length) return trail;
-  const more = names.length > OPENING_CHAPTERS_SHOWN ? ' …' : '';
+  const left = names.length - OPENING_CHAPTERS_SHOWN;
+  const more = left > 0 ? ' · +' + left + (left > 1 ? ' autres' : ' autre') : '';
   return trail + '<span class="opening-chapter">' + (names.length > 1 ? 'Chapitres : ' : 'Chapitre : ')
     + names.slice(0, OPENING_CHAPTERS_SHOWN).map(escapeHtml).join(' · ') + more + '</span>';
 }
 
 // The line's opening and chapters at the position shown, whatever the mode.
 function openingHere() {
-  if (REVIEW) return { opening: REVIEW.opening, chapters: REVIEW.chapters };
+  // A chapter chosen is said by the trail's menu : not a second time (smoke 0.47.0).
+  if (REVIEW) return { opening: REVIEW.opening, chapters: REVIEW.chapter ? [] : REVIEW.chapters };
   if (REP_READ && POS[idx]) return { opening: readOpening(), chapters: readChapters(POS[idx].node) };
   return { opening: gameOpening(), chapters: [] };
 }
