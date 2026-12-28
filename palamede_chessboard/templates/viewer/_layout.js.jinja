@@ -1,0 +1,42 @@
+// The layout of step 4 (#147) : the board fixed on the left, the side
+// column in tabs (Étude, Révision, Coach), the administration in a drawer
+// (imports, repertoire import, rating). One panel shown at a time ; the tab
+// chosen is remembered by this browser only (a convenience : the page works
+// without it). A mode opens its tab : a review the « Révision » one, a read,
+// a game or an import the « Étude » one.
+const TAB_KEY = 'palamede-tab';
+const TABS = ['study', 'review', 'coach'];
+const tabBar = document.querySelector('.tabs');
+const drawer = document.getElementById('admin-drawer');
+const drawerBtn = document.getElementById('drawer-btn');
+
+function showTab(name) {
+  if (!TABS.includes(name)) return;
+  tabBar.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+  document.querySelectorAll('.tab-panel[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== name; });
+  try { localStorage.setItem(TAB_KEY, name); } catch (e) { /* no storage : the tab is not remembered */ }
+}
+
+// Opening it reads the repertoire : its version is the one a « Remplacer »
+// names (If-Match), as when the form sat in the repertoire's own panel.
+function openDrawer(open) {
+  drawer.hidden = !open;
+  drawerBtn.setAttribute('aria-expanded', String(open));
+  if (!open) return;
+  document.getElementById('drawer-close').focus();
+  if (signedIn()) loadRepertoire();
+}
+
+tabBar.addEventListener('click', ev => {
+  const button = ev.target.closest('[data-tab]');
+  if (button) showTab(button.dataset.tab);
+});
+drawerBtn.addEventListener('click', () => openDrawer(drawer.hidden));
+document.getElementById('drawer-close').addEventListener('click', () => { openDrawer(false); drawerBtn.focus(); });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !drawer.hidden) { openDrawer(false); drawerBtn.focus(); } });
+
+(function restoreTab() {
+  let saved = null;
+  try { saved = localStorage.getItem(TAB_KEY); } catch (e) { /* no storage */ }
+  if (saved) showTab(saved);
+})();

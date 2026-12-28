@@ -129,6 +129,7 @@ async function reviewShowMiss(r, judged, settle, missed) {
 
 // The board leaves the game shown : a review plays from the start position.
 function startReview(color, chapter = null) {
+  showTab('review');
   leaveRead();  // the reading mode gives way (#407)
   if (IMPORT_ID) closeImport();
   CURRENT_GAME = ''; gameIdInput.value = '';

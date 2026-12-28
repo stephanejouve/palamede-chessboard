@@ -37,11 +37,13 @@
       <span id="key-who" class="key-who"></span>
       <button type="button" id="logout-btn" class="logout-btn" hidden>Se déconnecter</button>
       <button type="button" id="signup-btn" class="logout-btn" hidden>S'inscrire</button>
+      <button type="button" id="drawer-btn" class="drawer-btn" aria-controls="admin-drawer" aria-expanded="false">⚙ Gérer / Importer</button>
     </div>
+    <div class="opening-trail" id="opening-trail" hidden></div>
     <div id="hdr-meta" style="font-family: ui-monospace, monospace; font-size: 12px; color: var(--text-muted);">—</div>
   </div>
   <div class="layout">
-    <div>
+    <div class="board-col">
       <!-- Chessconnect places its « Connect » button here (#396) : left empty and unstyled. -->
       <div id="chessconnect-root"></div>
       <div class="move-error" id="move-error" role="alert" hidden></div>
@@ -64,35 +66,53 @@
         <button type="button" data-nav="e" title="Fin (End)">⏭</button>
         <button type="button" id="flip-btn" title="Retourner l'échiquier">⇅</button>
       </div>
+      <div class="moves-tools">
+        <button type="button" id="copy-line" class="copy-line" hidden>Copier la ligne</button>
+        <span id="copy-note" class="copy-note" role="status"></span>
+      </div>
       <div class="status">
         <span class="live"><span class="pulse" id="pulse"></span><span id="liveStatus">Connexion…</span></span>
         <span id="trait"></span>
       </div>
     </div>
-    <div>
-      <div class="moves-tools">
-        <button type="button" id="copy-line" class="copy-line" hidden>Copier la ligne</button>
-        <span id="copy-note" class="copy-note" role="status"></span>
+    <div class="side-col">
+      <!-- The tabs of the side column (#147, step 4) : one panel shown at a time. -->
+      <div class="tabs" role="tablist" aria-label="Panneau">
+        <button type="button" role="tab" data-tab="study" aria-selected="true">📖 Étude</button>
+        <button type="button" role="tab" data-tab="review" aria-selected="false">🎯 Révision</button>
+        <button type="button" role="tab" data-tab="coach" aria-selected="false">🧠 Coach</button>
       </div>
-      <div class="moves" id="moves"></div>
-      <div class="engine" id="engine">
-        <h3>
-          Analyse Stockfish
-          <label style="float:right;font-weight:normal;text-transform:none;letter-spacing:0;font-size:11px;">
-            Depth
-            <select id="engineDepth" style="font-size:11px;padding:1px 4px;margin-left:4px;">
-              {% for d in depth_options -%}
-              <option value="{{ d }}"{% if d == default_depth %} selected{% endif %}>{{ d }}</option>
-              {% endfor -%}
-            </select>
-          </label>
-        </h3>
-        <div class="empty">—</div>
-      </div>
-      <div class="opening-trail" id="opening-trail" hidden></div>
-      <div class="commentary" id="commentary"><h3>Commentaires</h3><div class="empty">Aucun commentaire pour ce coup.</div></div>
-      <div class="captures" id="captures"><h3>Matériel capturé</h3><div class="empty">Position initiale — rien capturé.</div></div>
-      <details class="coach" id="coach"><summary>Mes exercices</summary><div id="coach-body"></div></details>
+      <section class="tab-panel" role="tabpanel" data-panel="study">
+        <div class="moves" id="moves"></div>
+        <div class="commentary" id="commentary"><h3>Commentaires</h3><div class="empty">Aucun commentaire pour ce coup.</div></div>
+        <div class="captures" id="captures"><h3>Matériel capturé</h3><div class="empty">Position initiale — rien capturé.</div></div>
+      </section>
+      <section class="tab-panel" role="tabpanel" data-panel="review" hidden>
+        <details class="imports" id="repertoire" hidden><summary>Mon répertoire</summary>
+          <div id="repertoire-body"></div>
+        </details>
+        <details class="coach" id="coach"><summary>Mes exercices</summary><div id="coach-body"></div></details>
+      </section>
+      <section class="tab-panel" role="tabpanel" data-panel="coach" hidden>
+        <div class="engine" id="engine">
+          <h3>
+            Analyse Stockfish
+            <label style="float:right;font-weight:normal;text-transform:none;letter-spacing:0;font-size:11px;">
+              Depth
+              <select id="engineDepth" style="font-size:11px;padding:1px 4px;margin-left:4px;">
+                {% for d in depth_options -%}
+                <option value="{{ d }}"{% if d == default_depth %} selected{% endif %}>{{ d }}</option>
+                {% endfor -%}
+              </select>
+            </label>
+          </h3>
+          <div class="empty">—</div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <aside class="drawer" id="admin-drawer" aria-label="Gérer / Importer" hidden>
+    <div class="drawer-head"><h2>Gérer / Importer</h2><button type="button" id="drawer-close" class="drawer-close" aria-label="Fermer">✕</button></div>
       <details class="imports" id="imports" hidden><summary>Parties importées</summary>
         <form class="imports-form" id="imports-form">
           <textarea id="imports-input" rows="3" placeholder="Lien Lichess (https://lichess.org/…) ou PGN d'une partie terminée"></textarea>
@@ -101,8 +121,7 @@
         <div class="imports-note" id="imports-note" role="status"></div>
         <div id="imports-body"></div>
       </details>
-      <details class="imports" id="repertoire" hidden><summary>Mon répertoire</summary>
-        <div id="repertoire-body"></div>
+    <div class="imports drawer-section" id="repertoire-import" hidden><h3>Importer un répertoire</h3>
         <form class="imports-form" id="repertoire-form">
           <textarea id="repertoire-input" rows="3" placeholder="PGN de vos lignes (un export d'étude Lichess à plusieurs chapitres convient)"></textarea>
           <input type="file" id="repertoire-file" accept=".pgn,application/x-chess-pgn,text/plain" multiple>
@@ -111,10 +130,9 @@
           <button type="submit" data-mode="replace">Remplacer</button></span>
         </form>
         <div class="imports-note" id="repertoire-note" role="status"></div>
-      </details>
-      <div class="elo-board" id="elo-board"><h3><span>Classement Elo</span><span class="source" id="elo-source"></span></h3><div class="empty">Chargement…</div></div>
     </div>
-  </div>
+      <div class="elo-board" id="elo-board"><h3><span>Classement Elo</span><span class="source" id="elo-source"></span></h3><div class="empty">Chargement…</div></div>
+  </aside>
 </div>
 <script src="{{ assets['viewer.js'] }}"></script>
 <script type="module" src="{{ assets['board.js'] }}"></script>

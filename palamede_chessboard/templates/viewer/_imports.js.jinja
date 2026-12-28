@@ -90,7 +90,7 @@ function showImport(id, data) {
 
 async function openImport(id) {
   const got = await importsFetch('GET', importPath(id) + '/positions');
-  if (got.ok) { showImport(id, got.data); return; }
+  if (got.ok) { showTab('study'); openDrawer(false); showImport(id, got.data); return; }
   importsSay('Partie importée illisible : ' + got.detail + '.', true);
   if (id === IMPORT_ID) closeImport();
 }
