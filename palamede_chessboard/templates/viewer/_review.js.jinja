@@ -21,6 +21,19 @@ const REVIEW_OFF_CHAPTER = j => 'Juste, mais ce coup quitte le chapitre : jouez 
   + j.expected.join(' ou ') + ').';
 const REVIEW_BACK_IN_CHAPTER = 'Juste : la ligne reste dans le chapitre.';
 
+// The « Étude » tab during a review (smoke 0.47.0, 28/12) : the moves still
+// to find stay hidden, said above the moves answered ; reading the
+// repertoire instead stops the review.
+const REVIEW_MOVES_NOTE = '<div class="moves-note">Révision en cours : seuls les coups déjà trouvés sont montrés, '
+  + 'la suite reste cachée. <button type="button" data-review-read>Arrêter et lire le répertoire</button></div>';
+
+document.getElementById('moves').addEventListener('click', ev => {
+  if (!ev.target.closest('[data-review-read]') || !REVIEW) return;
+  const color = REVIEW.color;
+  leaveReview();
+  startRead(color);
+});
+
 // The study's notes (#147, owner's decision of 28/12) : the comments of the
 // moves just answered, shown once the player has played, never while a move
 // is asked (a study's comment often names the move expected). ``notes`` :
@@ -140,8 +153,7 @@ function startReview(color, chapter = null) {
   REVIEW = { color, chapter, opening: null, chapters: [], notes: [], right: 0, wrong: 0, note: '', error: false, busy: false, done: false, retrying: false, run: ++EXERCISE_RUN };
   POS = [{ fen: START_FEN }]; idx = 0; lastResult = '*'; userPinned = false;
   ORIENT = color; applyOrientation(); updateUrl();
-  document.getElementById('hdr-meta').textContent = 'Révision du répertoire · ' + SIDE_NAMES[color]
-    + (chapter ? ' · ' + chapter : '');
+  document.getElementById('hdr-meta').textContent = 'Révision du répertoire · ' + SIDE_NAMES[color];
   document.getElementById('engine').innerHTML = REP_ENGINE;
   document.getElementById('pulse').classList.add('off');
   document.getElementById('liveStatus').textContent = 'Révision · privée';
@@ -152,6 +164,7 @@ function startReview(color, chapter = null) {
 function leaveReview() {
   if (!REVIEW) return;
   REVIEW = null;
+  if (!gameId() && !IMPORT_ID) setIdle();
   renderReview();
   loadRepertoire();
 }

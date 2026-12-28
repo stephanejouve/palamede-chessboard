@@ -51,6 +51,8 @@ function list() {
     if (here) here.scrollIntoView({block: 'nearest'});
     return;
   }
+  // A review : only the moves already answered, and said so (smoke 0.47.0).
+  if (REVIEW) m.innerHTML = REVIEW_MOVES_NOTE;
   // A training shows nothing past the position to answer (#376).
   const lastShown = DRILL ? idx : POS.length - 1;
   for (let k = 1; k <= lastShown; k++) {
@@ -77,6 +79,14 @@ function plyLabel(p) {
   if (p <= 0 || !POS[p]) return '0';
   // Move number of the position the move was played from, and its side.
   return fenMoveNo(POS[p-1].fen) + (POS[p].color === 'w' ? '.w' : '.b');
+}
+
+// Nothing followed live (smoke 0.47.0, 28/12) : a neutral state, not a
+// « Connexion… » waiting for ever ; a game sets it live, a mode its own.
+const IDLE_STATUS = 'Aucune partie suivie';
+function setIdle() {
+  document.getElementById('pulse').classList.add('off');
+  document.getElementById('liveStatus').textContent = IDLE_STATUS;
 }
 
 function upd() {
