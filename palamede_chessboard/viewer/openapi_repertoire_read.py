@@ -16,7 +16,7 @@ _NODE_KEYS = [
     "shapes",
     "glyph",
     "opening",
-    "chapters",
+    "chapters_ending",
     "avoid",
     "children",
 ]
@@ -176,9 +176,9 @@ SCHEMAS: dict[str, dict] = {
             "shapes": {"type": "array", "items": ref("Shape")},
             "glyph": {"type": "string", "description": "`!`, `?`, `!!`, `??`, `!?`, `?!` ou vide"},
             "opening": OPENING,
-            "chapters": {
+            "chapters_ending": {
                 **CHAPTERS,
-                "description": "les chapitres dont la ligne finit sur ce coup",
+                "description": "les chapitres dont la ligne finit sur ce coup (pas ceux qui y passent)",
             },
             "avoid": {"type": "boolean", "description": "contre-exemple du camp du répertoire"},
             "children": {"type": "array", "items": ref("RepertoireNode")},
@@ -195,10 +195,10 @@ SCHEMAS: dict[str, dict] = {
                     "comment": {"type": "string"},
                     "shapes": {"type": "array", "items": ref("Shape")},
                     "opening": OPENING,
-                    "chapters": CHAPTERS,
+                    "chapters_ending": CHAPTERS,
                     "children": {"type": "array", "items": ref("RepertoireNode")},
                 },
-                ["fen", "comment", "shapes", "opening", "chapters", "children"],
+                ["fen", "comment", "shapes", "opening", "chapters_ending", "children"],
             ),
         },
         ["color", "version", "tree"],

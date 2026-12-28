@@ -42,14 +42,20 @@ def test_a_line_is_played_from_the_start(tmp_path: Path) -> None:
     assert start == {
         "judged": None,
         "played": None,
-        "reply": {"uci": "e2e4", "san": "e4", "fen": AFTER_E4},
+        "reply": {"uci": "e2e4", "san": "e4", "fen": AFTER_E4, "comment": "", "shapes": []},
         "end": False,
         "opening": {"eco": "B00", "name": "King's Pawn Game"},
         "chapters": [],
     }
     got = _step(tmp_path, ["e4"], "c6")  # SAN and UCI alike
     assert got["judged"]["right"] and got["judged"]["outcome"] == "counted"
-    assert got["played"] == {"uci": "c7c6", "san": "c6", "fen": AFTER_C6}
+    assert got["played"] == {
+        "uci": "c7c6",
+        "san": "c6",
+        "fen": AFTER_C6,
+        "comment": "",
+        "shapes": [],
+    }
     assert got["reply"]["san"] == "d4" and not got["end"]
     last = _step(tmp_path, ["e2e4", "c7c6", "d2d4", "d7d5", "e4d5"], "Qxd5")
     assert last["judged"]["right"] and last["judged"]["expected"] == ["Qxd5", "cxd5"]
@@ -72,6 +78,8 @@ def test_a_miss_shows_the_move_and_goes_on_with_it(tmp_path: Path) -> None:
             "uci": "e7e5",
             "san": "e5",
             "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+            "comment": "",
+            "shapes": [],
         },
         "off_chapter": False,
     }
@@ -393,3 +401,35 @@ def test_without_a_chapter_nothing_changes(tmp_path: Path) -> None:
     got = _white(tmp_path, ["e4", "c6", "d4", "d5"], "e5", None)
     assert got["judged"]["right"] and not got["judged"]["off_chapter"]
     assert got["judged"]["expected"] == ["e5", "exd5"] and got["played"]["san"] == "e5"
+
+
+# -- the study's notes on each move (#147, decision of the owner, 28/12) --------
+
+NOTED = """1. e4 c6 2. d4 d5 3. e5 { [%cal Gc8f5] L'avance : le fou sort avant e6. }
+3... Bf5 { Le bon fou dehors. } 4. Nf3 *
+"""
+
+
+def test_each_move_carries_the_study_s_comment_and_shapes(tmp_path: Path) -> None:
+    _store(tmp_path, NOTED)
+    got = _step(tmp_path, ["e4", "c6", "d4"], "d5")  # 2…d5, then the reply 3.e5
+    assert got["played"]["comment"] == "" and got["played"]["shapes"] == []
+    reply = got["reply"]
+    assert reply["san"] == "e5"
+    assert reply["comment"] == "L'avance : le fou sort avant e6."  # without its [%cal]
+    assert reply["shapes"] == [{"orig": "c8", "dest": "f5", "brush": "green"}]
+    mine = _step(tmp_path, ["e4", "c6", "d4", "d5", "e5"], "Bf5")
+    assert mine["played"]["comment"] == "Le bon fou dehors." and mine["played"]["shapes"] == []
+
+
+def test_a_transposition_gathers_the_notes_of_each_move_order(tmp_path: Path) -> None:
+    # 3.Nc3 reached by 1.d4 … 2.c4 and by 1.c4 … 2.d4 : the same move, two notes.
+    text = (
+        "1. d4 ( 1. c4 e6 2. d4 Nf6 3. Nc3 { Par c4. } ) 1... Nf6 2. c4 e6 "
+        "3. Nc3 { Par d4. [%csl Gd5] } *\n"
+    )
+    _store(tmp_path, text, color="white")
+    got = review.step(tmp_path, "stephane", "white", ["d4", "Nf6", "c4", "e6"], "Nc3", day=_day(0))
+    said = got["played"]["comment"]
+    assert "Par d4." in said and "Par c4." in said
+    assert got["played"]["shapes"] == [{"orig": "d5", "brush": "green"}]

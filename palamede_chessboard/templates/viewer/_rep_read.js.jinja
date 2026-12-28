@@ -54,7 +54,7 @@ function readOpening() {
 
 // The study chapters of the lines still ahead of ``node`` : its own and below.
 function readChapters(node) {
-  const found = new Set(node.chapters);
+  const found = new Set(node.chapters_ending);
   for (const child of node.children) readChapters(child).forEach(name => found.add(name));
   return [...found];
 }

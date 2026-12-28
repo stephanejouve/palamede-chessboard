@@ -37,7 +37,9 @@ def test_each_draw_replaces_the_shapes_and_hides_them_while_a_move_is_asked() ->
     # The next move is often the arrow : none during a training or a review.
     assert "window.__cgSetShapes(boardShapes())" in draw
     shapes = _body(_js("_render.js.jinja"), "boardShapes")
-    assert "if (DRILL || REVIEW) return [];" in shapes
+    # A review : none while a move is asked, the study's once it is played (#147, 28/12).
+    assert "if (REVIEW) return reviewPlayable() ? [] : (POS[idx].shapes || []);" in shapes
+    assert "if (DRILL) return [];" in shapes
     # The PGN's own shapes, then a coach's on a server game (#395, PR 2).
     assert "(POS[idx].shapes || []).concat(drawn)" in shapes
     assert "gameId() ? (ANNOTATIONS[idx] || []) : []" in shapes

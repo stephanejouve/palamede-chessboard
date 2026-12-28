@@ -375,3 +375,42 @@ def test_a_chapter_is_named_by_its_title_else_its_opening(headers: str, name: st
 def test_a_chapter_s_name_cannot_break_the_comment() -> None:
     assert repertoire.chapter_mark("Étude: [Avance] {court}") == "[%chapter Étude: Avance court]"
     assert repertoire.chapter_mark(" [ ] ") == ""
+
+
+# -- the comment before a chapter's first move (owner's decision, 28/12) --------
+
+INTROS = """[Event "Avance"]
+
+{ L'avance : les Blancs prennent l'espace. [%csl Ge5] } 1. e4 c6 2. d4 d5 3. e5 Bf5 *
+
+[Event "Echange"]
+
+{ L'échange : une structure symétrique. } 1. e4 c6 2. d4 d5 3. exd5 cxd5 *
+"""
+
+
+def test_a_chapter_s_introduction_is_kept_where_its_own_line_begins(tmp_path: Path) -> None:
+    repertoire.write(tmp_path, "stephane", "black", INTROS, if_match=None)
+    stored = repertoire.read(tmp_path, "stephane", "black")
+    # The second chapter's line begins with 3.exd5 : its introduction goes before it.
+    assert "( { L'échange : une structure symétrique. } 3. exd5" in stored
+    # The first one's, on its first move ; its square of the start position goes.
+    assert "{ L'avance : les Blancs prennent l'espace. } 1. e4" in stored
+    assert "Ge5" not in stored
+
+
+def test_an_introduction_met_twice_is_kept_once(tmp_path: Path) -> None:
+    first = repertoire.write(tmp_path, "stephane", "black", INTROS, if_match=None)
+    repertoire.merge(tmp_path, "stephane", "black", INTROS, if_match=first.version)
+    assert repertoire.read(tmp_path, "stephane", "black").count("structure symétrique") == 1
+
+
+def test_a_chapter_adding_only_its_introduction_is_not_a_duplicate(tmp_path: Path) -> None:
+    text = (
+        '[Event "S: Ligne"]\n\n1. e4 c6 *\n\n'
+        '[Event "S: Note"]\n\n{ Le Caro-Kann, solide. } 1. e4 c6 *\n'
+    )
+    summary = repertoire.write(tmp_path, "stephane", "black", text, if_match=None)
+    assert summary.imported["duplicates"] == 0
+    # Nothing new on the main line : the introduction goes on its last move.
+    assert "{ Le Caro-Kann, solide. } 1... c6" in repertoire.read(tmp_path, "stephane", "black")

@@ -50,7 +50,7 @@ from pathlib import Path
 import chess
 import chess.pgn
 
-from palamede_chessboard import _atomic, openings, repertoire, repertoire_chapters
+from palamede_chessboard import _atomic, openings, repertoire, repertoire_chapters, repertoire_notes
 from palamede_chessboard.drill_progress import today
 
 MASTERY = 3
@@ -76,6 +76,8 @@ class Tree:
     edges: dict[str, dict[str, str]]
     #: EPD → the study chapters of the lines through it (:mod:`.repertoire_chapters`).
     chapters: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    #: (EPD, UCI) → the study's comment and shapes of the move (:mod:`.repertoire_notes`).
+    notes: dict[tuple[str, str], dict] = field(default_factory=dict)
 
     @property
     def side(self) -> chess.Color:
@@ -137,6 +139,7 @@ def load(games_dir: Path, player_id: str, color: str) -> Tree:
         repertoire.version_of(text),
         _compiled(text, color),
         repertoire_chapters.by_position(text),
+        repertoire_notes.by_move(text),
     )
 
 
@@ -310,12 +313,13 @@ def _replay(tree: Tree, moves: list[str]) -> chess.Board:
     return board
 
 
-def _move(board: chess.Board, uci: str) -> dict:
-    """``uci``, ``san`` and the ``fen`` it leads to : what a board needs to show it."""
+def _move(tree: Tree, board: chess.Board, uci: str) -> dict:
+    """``uci``, ``san``, the ``fen`` it leads to and the study's ``comment`` and ``shapes`` of it."""
     move = chess.Move.from_uci(uci)
     after = board.copy(stack=False)
     after.push(move)
-    return {"uci": uci, "san": board.san(move), "fen": after.fen()}
+    shown = {"uci": uci, "san": board.san(move), "fen": after.fen()}
+    return {**shown, **repertoire_notes.of_move(tree.notes, board, uci)}
 
 
 def _reply(
@@ -327,7 +331,7 @@ def _reply(
     if tree.is_mine(epd) or not onward:
         return None
     uci = _toward(tree, epd, onward, items, day, chapter)
-    shown = _move(board, uci)
+    shown = _move(tree, board, uci)
     board.push_uci(uci)
     return shown
 
@@ -394,7 +398,7 @@ def _answer(
     if not tree.is_mine(epd):
         raise ReviewRefused("Ce n'est pas à vous de jouer : demandez la réponse adverse")
     tried = _parse(board, text).uci()
-    shown = _move(board, tried)  # the position it led to : shown a moment on a miss (#399)
+    shown = _move(tree, board, tried)  # the position it led to : shown a moment on a miss (#399)
     planned = tree.edges[epd]
     right = tried in planned
     item = items.setdefault(epd, _blank())
@@ -416,6 +420,6 @@ def _answer(
         "tried": shown,
         "off_chapter": off_chapter,
     }
-    played = _move(board, goes_on)
+    played = _move(tree, board, goes_on)
     board.push_uci(goes_on)
     return judged, played
