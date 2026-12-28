@@ -269,7 +269,9 @@ def _graft_chapters(
             pending.remove((number, chapter))
             grafted = True
             before = str(tree)
+            held = study_tree.held(target, chapter)
             _graft(target, chapter)
+            study_tree.keep_intro(target, chapter, held)
             if str(tree) == before:  # nothing new : no move, comment or NAG
                 imported["duplicates"] += 1
             elif named := chapter_mark(label(chapter)):  # the line is named where it ends

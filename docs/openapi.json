@@ -4395,7 +4395,7 @@
             }
           }
         },
-        "description": "Corps `{moves, move, chapter?}` : `moves`, les coups joués depuis le départ (UCI ou SAN), chacun prévu par le répertoire ; `move`, le coup tenté quand c'est au joueur, `null` pour recevoir la réponse adverse. Le serveur juge (`judged` : juste ou non, coups attendus, effet sur la série), donne le coup avec lequel la ligne continue (`played`), joue la réponse adverse (`reply`, vers la position due la plus proche), dit si la ligne est finie (`end`) et la nomme (`opening` : code ECO et nom de la dernière position connue de la table d'ouvertures Lichess) ; `chapters` : les titres des chapitres d'étude des lignes encore devant, de moins en moins nombreux à mesure qu'on avance. Sur un raté, la page montre un instant la position atteinte (`judged.tried`), la rétablit et le joueur rejoue (#399) ; le bon coup rejoué le même jour ne compte pas. `chapter` : la révision reste dans ce chapitre d'étude (réponses, chemin, fin de ligne, `expected`) ; le verdict reste celui du répertoire entier, et un coup juste qui quitte le chapitre (`judged.off_chapter`) est montré puis repris comme un raté. Chapitre inconnu ou position hors du chapitre : 422. Un raté revient le lendemain ; un coup illisible, illégal ou hors du chemin du répertoire est un 422 sans effet sur la révision.",
+        "description": "Corps `{moves, move, chapter?}` : `moves`, les coups joués depuis le départ (UCI ou SAN), chacun prévu par le répertoire ; `move`, le coup tenté quand c'est au joueur, `null` pour recevoir la réponse adverse. Le serveur juge (`judged` : juste ou non, coups attendus, effet sur la série), donne le coup avec lequel la ligne continue (`played`), joue la réponse adverse (`reply`, vers la position due la plus proche), dit si la ligne est finie (`end`) et la nomme (`opening` : code ECO et nom de la dernière position connue de la table d'ouvertures Lichess) ; `chapters` : les titres des chapitres d'étude des lignes encore devant, de moins en moins nombreux à mesure qu'on avance. Sur un raté, la page montre un instant la position atteinte (`judged.tried`), la rétablit et le joueur rejoue (#399) ; le bon coup rejoué le même jour ne compte pas. Chaque coup (`played`, `reply`, `judged.tried`) porte le commentaire et les formes de l'étude (`comment`, `shapes`), réunis sur les transpositions ; la page ne les montre qu'une fois le coup joué. `chapter` : la révision reste dans ce chapitre d'étude (réponses, chemin, fin de ligne, `expected`) ; le verdict reste celui du répertoire entier, et un coup juste qui quitte le chapitre (`judged.off_chapter`) est montré puis repris comme un raté. Chapitre inconnu ou position hors du chapitre : 422. Un raté revient le lendemain ; un coup illisible, illégal ou hors du chemin du répertoire est un 422 sans effet sur la révision.",
         "security": [
           {
             "jetonJoueur": []
@@ -5288,7 +5288,7 @@
             }
           }
         },
-        "description": "L'arbre du répertoire rangé, pour le mode lecture du viewer (#407) : chaque coup avec la position atteinte (`fen`), son commentaire sans les balises `[%…]`, ses flèches et cases (`shapes`), le symbole de son annotation (`glyph`), le nom de la position dans la table d'ouvertures (`opening`, `null` si elle ne la connaît pas), les chapitres d'étude dont la ligne finit sur ce coup (`chapters`) et ses suites (`children`, la principale d'abord). `avoid` : un coup du camp du répertoire marqué `$2`, `$4` ou `$6`, gardé comme contre-exemple et jamais demandé en révision. Rien n'est jugé, la révision n'est pas touchée. Version dans l'en-tête `ETag`. 404 si la couleur est vide.",
+        "description": "L'arbre du répertoire rangé, pour le mode lecture du viewer (#407) : chaque coup avec la position atteinte (`fen`), son commentaire sans les balises `[%…]`, ses flèches et cases (`shapes`), le symbole de son annotation (`glyph`), le nom de la position dans la table d'ouvertures (`opening`, `null` si elle ne la connaît pas), les chapitres d'étude dont la ligne finit sur ce coup (`chapters_ending`) et ses suites (`children`, la principale d'abord). `avoid` : un coup du camp du répertoire marqué `$2`, `$4` ou `$6`, gardé comme contre-exemple et jamais demandé en révision. Rien n'est jugé, la révision n'est pas touchée. Version dans l'en-tête `ETag`. 404 si la couleur est vide.",
         "security": [
           {
             "jetonJoueur": []
@@ -7545,12 +7545,12 @@
               }
             ]
           },
-          "chapters": {
+          "chapters_ending": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "les chapitres dont la ligne finit sur ce coup"
+            "description": "les chapitres dont la ligne finit sur ce coup (pas ceux qui y passent)"
           },
           "avoid": {
             "type": "boolean",
@@ -7571,7 +7571,7 @@
           "shapes",
           "glyph",
           "opening",
-          "chapters",
+          "chapters_ending",
           "avoid",
           "children"
         ]
@@ -7629,7 +7629,7 @@
                   }
                 ]
               },
-              "chapters": {
+              "chapters_ending": {
                 "type": "array",
                 "items": {
                   "type": "string"
@@ -7647,7 +7647,7 @@
               "comment",
               "shapes",
               "opening",
-              "chapters",
+              "chapters_ending",
               "children"
             ]
           }
@@ -7963,12 +7963,25 @@
                           "fen": {
                             "type": "string",
                             "description": "la position atteinte, à afficher"
+                          },
+                          "comment": {
+                            "type": "string",
+                            "description": "ce que l'étude dit du coup, sans les balises `[%…]` ; vide sinon"
+                          },
+                          "shapes": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/Shape"
+                            },
+                            "description": "ses flèches et cases : la page ne les montre qu'une fois le coup joué"
                           }
                         },
                         "required": [
                           "uci",
                           "san",
-                          "fen"
+                          "fen",
+                          "comment",
+                          "shapes"
                         ]
                       }
                     ],
@@ -8009,12 +8022,25 @@
                   "fen": {
                     "type": "string",
                     "description": "la position atteinte, à afficher"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "description": "ce que l'étude dit du coup, sans les balises `[%…]` ; vide sinon"
+                  },
+                  "shapes": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Shape"
+                    },
+                    "description": "ses flèches et cases : la page ne les montre qu'une fois le coup joué"
                   }
                 },
                 "required": [
                   "uci",
                   "san",
-                  "fen"
+                  "fen",
+                  "comment",
+                  "shapes"
                 ]
               },
               {
@@ -8036,12 +8062,25 @@
                   "fen": {
                     "type": "string",
                     "description": "la position atteinte, à afficher"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "description": "ce que l'étude dit du coup, sans les balises `[%…]` ; vide sinon"
+                  },
+                  "shapes": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Shape"
+                    },
+                    "description": "ses flèches et cases : la page ne les montre qu'une fois le coup joué"
                   }
                 },
                 "required": [
                   "uci",
                   "san",
-                  "fen"
+                  "fen",
+                  "comment",
+                  "shapes"
                 ]
               },
               {

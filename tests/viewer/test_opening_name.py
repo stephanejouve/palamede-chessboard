@@ -84,7 +84,9 @@ def test_a_miss_does_not_rename_the_line_shown() -> None:
 def test_the_read_names_the_line_by_the_last_known_position_and_the_chapters_ahead() -> None:
     body = _body(READ, "readOpening")
     assert "POS.slice(0, idx + 1)" in body and "found = p.node.opening || found;" in body
-    assert "for (const child of node.children) readChapters(child)" in _body(READ, "readChapters")
+    body = _body(READ, "readChapters")
+    assert "new Set(node.chapters_ending)" in body
+    assert "for (const child of node.children) readChapters(child)" in body
 
 
 def test_the_trail_has_its_style() -> None:

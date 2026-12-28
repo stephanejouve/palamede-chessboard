@@ -93,6 +93,9 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "de la table d'ouvertures Lichess) ; `chapters` : les titres des chapitres d'étude des "
         "lignes encore devant, de moins en moins nombreux à mesure qu'on avance. Sur un raté, la page montre un instant la position atteinte (`judged.tried`), "
         "la rétablit et le joueur rejoue (#399) ; le bon coup rejoué le même jour ne compte pas. "
+        "Chaque coup (`played`, `reply`, `judged.tried`) porte le commentaire et les formes "
+        "de l'étude (`comment`, `shapes`), réunis sur les transpositions ; la page ne les montre "
+        "qu'une fois le coup joué. "
         "`chapter` : la révision reste dans ce chapitre d'étude (réponses, chemin, fin de "
         "ligne, `expected`) ; le verdict reste celui du répertoire entier, et un coup juste qui "
         "quitte le chapitre (`judged.off_chapter`) est montré puis repris comme un raté. "
@@ -107,7 +110,7 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "la position atteinte (`fen`), son commentaire sans les balises `[%…]`, ses flèches et "
         "cases (`shapes`), le symbole de son annotation (`glyph`), le nom de la position dans la table "
         "d'ouvertures (`opening`, `null` si elle ne la connaît pas), les chapitres d'étude dont "
-        "la ligne finit sur ce coup (`chapters`) et ses suites (`children`, la "
+        "la ligne finit sur ce coup (`chapters_ending`) et ses suites (`children`, la "
         "principale d'abord). `avoid` : un coup du camp du répertoire marqué `$2`, `$4` ou `$6`, "
         "gardé comme contre-exemple et jamais demandé en révision. Rien n'est jugé, la révision "
         "n'est pas touchée. Version dans l'en-tête `ETag`. 404 si la couleur est vide.",
@@ -210,8 +213,17 @@ _MOVE = _obj(
         "uci": {"type": "string"},
         "san": {"type": "string"},
         "fen": {"type": "string", "description": "la position atteinte, à afficher"},
+        "comment": {
+            "type": "string",
+            "description": "ce que l'étude dit du coup, sans les balises `[%…]` ; vide sinon",
+        },
+        "shapes": {
+            "type": "array",
+            "items": ref("Shape"),
+            "description": "ses flèches et cases : la page ne les montre qu'une fois le coup joué",
+        },
     },
-    ["uci", "san", "fen"],
+    ["uci", "san", "fen", "comment", "shapes"],
 )
 _JUDGED = _obj(
     {

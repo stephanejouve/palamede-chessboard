@@ -12,7 +12,7 @@ nothing is judged, the review's progress is not touched.
 * ``opening`` : the ECO code and name of the position (:mod:`.openings`),
   ``None`` where the table does not know it ; the viewer names the line
   shown by the last one met on it.
-* ``chapters`` : the study chapters whose line ends on the move
+* ``chapters_ending`` : the study chapters whose line ends on the move
   (:mod:`.repertoire_chapters`) ; the viewer names the line shown by them.
 * ``avoid`` : a move of the repertoire's side marked as a mistake (``$2``,
   ``$4``, ``$6``) : a counter-example kept to be read, never asked in a
@@ -23,25 +23,20 @@ nothing is judged, the review's progress is not touched.
 from __future__ import annotations
 
 import io
-import re
 
 import chess
 import chess.pgn
 
 from palamede_chessboard import repertoire_chapters
 from palamede_chessboard.openings import named
+from palamede_chessboard.repertoire_notes import COMMANDS, clean
 from palamede_chessboard.repertoire_review import BAD_NAGS
 from palamede_chessboard.shapes import shapes_of
 
-#: A comment's commands : ``[%cal …]``, ``[%csl …]``, ``[%clk …]``…
-COMMANDS = re.compile(r"\[%[^\]]*\]")
+__all__ = ["COMMANDS", "GLYPHS", "clean", "glyph", "tree"]
+
 #: The usual move annotations ($1 to $6) and their symbols.
 GLYPHS = {1: "!", 2: "?", 3: "!!", 4: "??", 5: "!?", 6: "?!"}
-
-
-def clean(comment: str) -> str:
-    """``comment`` without its commands, spaces collapsed."""
-    return " ".join(COMMANDS.sub(" ", comment).split())
 
 
 def glyph(nags: set[int]) -> str:
@@ -67,7 +62,7 @@ def _children(
                 "shapes": shapes_of(child),
                 "glyph": glyph(child.nags),
                 "opening": named(board.epd()),
-                "chapters": repertoire_chapters.at(child, root),
+                "chapters_ending": repertoire_chapters.at(child, root),
                 "avoid": mover == side and bool(child.nags & BAD_NAGS),
                 "children": _children(child, board, side, root),
             }
@@ -92,6 +87,6 @@ def tree(text: str, color: str) -> dict:
         "comment": clean(game.comment),
         "shapes": shapes_of(game),
         "opening": named(board.epd()),
-        "chapters": repertoire_chapters.at(game, root),
+        "chapters_ending": repertoire_chapters.at(game, root),
         "children": _children(game, board, color == "white", root),
     }

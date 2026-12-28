@@ -69,7 +69,9 @@ def test_the_board_is_shown_unplayable_with_its_arrows() -> None:
     assert "gameId() || IMPORT_ID || REVIEW || REP_READ" in draw
     assert "const atLive = idx === POS.length - 1 && !IMPORT_ID && !REP_READ;" in draw
     # Shapes are hidden only while a move is asked : reading shows them.
-    assert "if (DRILL || REVIEW) return [];" in _body(RENDER, "boardShapes")
+    shapes = _body(RENDER, "boardShapes")
+    assert "if (DRILL) return [];" in shapes
+    assert "if (REVIEW) return reviewPlayable() ? [] : (POS[idx].shapes || []);" in shapes
     assert "if (REP_READ) renderRead();" in _body(RENDER, "upd")
 
 

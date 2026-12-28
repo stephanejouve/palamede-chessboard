@@ -25,8 +25,11 @@ function draw() {
 // The shapes of the position shown (#395) : the PGN's own ([%cal], [%csl]),
 // then those a coach drew on a server game (PR 2). None while a move is
 // asked (training, review) : a study's arrow often shows the move expected.
+// A review shows the study's arrows of a move once it is played, the line's
+// end included (#147, owner's decision of 28/12).
 function boardShapes() {
-  if (DRILL || REVIEW) return [];
+  if (REVIEW) return reviewPlayable() ? [] : (POS[idx].shapes || []);
+  if (DRILL) return [];
   const drawn = gameId() ? (ANNOTATIONS[idx] || []) : [];
   return (POS[idx].shapes || []).concat(drawn);
 }
