@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.47.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.46.0...v0.47.0) (2026-12-28)
+
+
+### Features
+
+* **repertoire:** notes de l'étude en révision, introduction de chapitre gardée ([#422](https://github.com/stephanejouve/palamede-chessboard/issues/422)) ([fb0df88](https://github.com/stephanejouve/palamede-chessboard/commit/fb0df88888cc95bb6361ee5763344ad7f000dae2))
+* **viewer:** mise en page sur un écran, échiquier fixe et onglets ([#424](https://github.com/stephanejouve/palamede-chessboard/issues/424)) ([de0c342](https://github.com/stephanejouve/palamede-chessboard/commit/de0c3424a209b8447bc27472a1447e5302c43240))
+
 ## [0.46.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.45.0...v0.46.0) (2026-12-27)
 
 
