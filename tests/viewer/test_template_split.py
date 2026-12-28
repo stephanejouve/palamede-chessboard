@@ -31,6 +31,7 @@ MARKERS = {
     "_copy_line.js": "async function copyLine()",
     "_play.js": "async function playGameMove(uci)",
     "_chessconnect.js": "window.chessconnectAdapter = {",
+    "_hardware.js": "function computeHardwareState(",
     "_board.js": "import { Chessground }",
 }
 

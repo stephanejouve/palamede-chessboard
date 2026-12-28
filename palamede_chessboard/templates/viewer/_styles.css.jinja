@@ -13,6 +13,10 @@
     --warning: #d35858;
     --ok: #4caf50;
     --caution: #e09a2a;
+    /* Hardware status pill tokens aligned with Tablier (#147 step 5, #298). */
+    --hw-on: #2e9d4a;
+    --hw-warn: #d98a1c;
+    --hw-off: #a39a90;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -26,6 +30,7 @@
       --border: #3a3a37;
       --eval-white: #f0f0eb;
       --eval-black: #0a0a0a;
+      --hw-off: #6c645c;
     }
   }
   * { box-sizing: border-box; }
@@ -84,6 +89,17 @@
   .opening-trail .opening-pick select { margin-left: 6px; font-size: 12px; }
   .header .opening-trail { flex-basis: 100%; margin-top: 0; }
   .drawer-btn { padding: 3px 10px; margin-left: 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 12px; cursor: pointer; }
+  /* Unified hardware status pill (#147 step 5, #298, #396). */
+  .hw-pill { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font-size: 12px; line-height: 1.3; vertical-align: middle; max-width: 100%; }
+  .hw-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--hw-off); }
+  .hw-pill.sync-synced { border-color: var(--hw-on); color: var(--text); }
+  .hw-pill.sync-synced .hw-dot { background: var(--hw-on); }
+  .hw-pill.sync-desynced { border-color: var(--hw-warn); color: var(--text); }
+  .hw-pill.sync-desynced .hw-dot { background: var(--hw-warn); }
+  .hw-label { font-weight: 600; white-space: nowrap; }
+  .hw-sync { color: var(--text-muted); white-space: nowrap; }
+  .hw-pill.sync-desynced .hw-sync { color: var(--hw-warn); }
+  .live-stream { opacity: 0.75; }
   .drawer { position: fixed; top: 0; right: 0; z-index: 40; width: min(480px, 100vw); height: 100vh; overflow-y: auto; padding: 16px; background: var(--bg); border-left: 1px solid var(--border); box-shadow: -8px 0 24px rgba(0,0,0,.25); }
   .drawer[hidden] { display: none; }
   .drawer-head { display: flex; justify-content: space-between; align-items: center; }
@@ -98,6 +114,8 @@
     .board-col { overflow: visible; }
     .board-col > * { width: 100%; }
     .tab-panel { overflow: visible; }
+    .hw-pill { margin-left: 0; flex-wrap: wrap; }
+    .controls #flip-btn { flex-shrink: 0; }
   }
   /* Board container : sized precisely so chessground computes square sizes
      correctly. If the chessground module fails to load, the container stays

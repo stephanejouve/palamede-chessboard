@@ -107,6 +107,8 @@ ROUTES_WITHOUT_TOOL: dict[tuple[str, str], str] = {
     ),
     ("post", "/api/games/{game_id}/board"): _TABLIER,
     ("post", "/api/games/{game_id}/synced"): _TABLIER,
+    ("post", "/api/hardware/status"): _TABLIER,
+    ("get", "/api/hardware/status"): _TABLIER,
     ("post", "/api/games/{game_id}/clock/off"): (
         "La partie se joue sans pendule, définitivement (#316) : commande du viewer et du "
         "Tablier. Un agent crée sa partie sans cadence (chess_create_game) ; couper la "

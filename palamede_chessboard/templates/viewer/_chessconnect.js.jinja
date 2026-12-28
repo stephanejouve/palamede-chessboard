@@ -90,4 +90,12 @@ window.chessconnectAdapter = {
   move(uci) {
     return adapterMove(uci).catch(() => ({ ok: false, message: 'Coup non joué : erreur de la page.' }));
   },
+  // Optional v1 callback (#396) feeding the unified hardware status pill (#147 step 5).
+  onConnectionChange(info) {
+    if (typeof setChessconnectStatus === 'function') setChessconnectStatus(info);
+  },
+  // Optional FEN report from the extension to compare against the viewer (#298).
+  syncBoardFen(fen) {
+    if (typeof setChessconnectStatus === 'function') setChessconnectStatus({ connected: true, fen: fen || null });
+  },
 };

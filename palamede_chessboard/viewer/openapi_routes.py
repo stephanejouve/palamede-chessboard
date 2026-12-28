@@ -9,6 +9,7 @@ from __future__ import annotations
 from palamede_chessboard.viewer import openapi_accounts as accounts
 from palamede_chessboard.viewer import openapi_admin as admin
 from palamede_chessboard.viewer import openapi_annotations as coach_shapes
+from palamede_chessboard.viewer import openapi_hardware as hardware
 from palamede_chessboard.viewer import openapi_imports as imports
 from palamede_chessboard.viewer import openapi_openings as opening_trail
 from palamede_chessboard.viewer import openapi_repertoire as repertoire
@@ -334,3 +335,10 @@ DOCS |= accounts.DOCS
 OK_SCHEMAS |= accounts.OK_SCHEMAS
 EXTRA_ERRORS |= accounts.EXTRA_ERRORS
 NO_403 |= accounts.NO_403
+
+# The unified hardware status routes (#147 step 5, #298, #396).
+TOKEN_ROUTES |= hardware.TOKEN_ROUTES
+DOCS |= hardware.DOCS
+OK_SCHEMAS |= hardware.OK_SCHEMAS
+EXTRA_ERRORS |= hardware.EXTRA_ERRORS
+NO_403 |= hardware.NO_403
