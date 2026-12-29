@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -55,17 +57,154 @@ def test_the_seat_sets_the_role_at_each_game_change() -> None:
 
 def test_the_seat_is_read_for_the_new_game_token_or_not() -> None:
     """refreshGameEnd runs at each game change (startEventStream) : it decides the role."""
-    end = _function_body(_js("_game_end.js.jinja"), "refreshGameEnd")
+    end_js = _js("_game_end.js.jinja")
+    end = _function_body(end_js, "refreshGameEnd")
+    assert "let GAME_END_SEQ = 0;" in end_js
+    assert "const seq = ++GAME_END_SEQ;" in end
+    assert "if (!game) { applySeatRole([]); return; }" in end
+    assert "if (KEY_WHO.state === 'checking') return;" in end
     assert "if (!signedIn()) { applySeatRole([]); return; }" in end
     # A refused or failed seat read is no seat either, never the previous game's.
-    assert "GAME_END.colors = r.ok ? ((await r.json()).colors || []) : [];" in end
+    assert "const colors = r.ok ? ((await r.json()).colors || []) : [];" in end
+    assert "if (seq !== GAME_END_SEQ || gameId() !== game) return;" in end
+    assert "GAME_END.colors = colors;" in end
     assert end.index("if (gameId() !== game) return;") < end.index(
         "applySeatRole(GAME_END.colors);"
     )
+    assert end.index("if (seq !== GAME_END_SEQ || gameId() !== game) return;") < end.index(
+        "GAME_END.colors = colors;"
+    )
     # A read that throws (network down, server restarting) : no seat, for this game only.
     caught = end[end.index("} catch (_) {") :]
+    assert "if (seq !== GAME_END_SEQ) return;" in caught
     assert "if (gameId() === game) applySeatRole([]);" in caught
     assert "refreshGameEnd();" in _function_body(_js("_live.js.jinja"), "startEventStream")
+
+
+def test_reset_and_poll_clears_result_and_pin() -> None:
+    poll = _function_body(_js("_poll.js.jinja"), "resetAndPoll")
+    assert "POS = []; idx = 0; lastResult = '*'; userPinned = false;" in poll
+    assert "if (window.__cgSetFen) window.__cgSetFen(null, null, false);" in poll
+
+
+def test_game_switch_behavior_in_js() -> None:
+    """Execute the viewer's actual role, highlight and reset logic under Node."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node not installed")
+    state_js = _js("_state.js.jinja")
+    end_js = _js("_game_end.js.jinja")
+    poll_js = _js("_poll.js.jinja")
+    render_js = _js("_render.js.jinja")
+    snippets = "\n".join(
+        [
+            f"function seatRole(colors) {{{_function_body(state_js, 'seatRole')}\n}}",
+            f"function applySeatRole(colors) {{{_function_body(state_js, 'applySeatRole')}\n}}",
+            "let GAME_END_SEQ = 0;",
+            f"async function refreshGameEnd() {{{_function_body(end_js, 'refreshGameEnd')}\n}}",
+            f"function resetAndPoll() {{{_function_body(poll_js, 'resetAndPoll')}\n}}",
+            f"function draw() {{{_function_body(render_js, 'draw')}\n}}",
+        ]
+    )
+    script = f"""
+const assert = require('node:assert/strict');
+let CURRENT_GAME = 'game-a';
+let IMPORT_ID = '';
+let REVIEW = null;
+let REP_READ = null;
+let DRILL = null;
+let ORIENT = 'black';
+let POS = [{{ fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', from: 'e2', to: 'e4' }}];
+let idx = 0;
+let lastResult = '1-0';
+let userPinned = true;
+let COMMENTS = ['old'];
+let ANNOTATIONS = {{ 0: ['arrow'] }};
+let CLOCK = {{ white_seconds: 10 }};
+let GAME_END = {{ colors: ['black'], data: {{}}, note: '' }};
+let KEY_WHO = {{ state: 'checking', player: '' }};
+const roleSelect = {{ value: 'player_black' }};
+const calls = [];
+const window = {{
+  __cgSetFen: (fen, turn, interactive, lastMove) => calls.push({{ fen, turn, interactive, lastMove }}),
+  __cgSetShapes: () => {{}},
+}};
+function gameId() {{ return CURRENT_GAME; }}
+function viewerRole() {{ return roleSelect.value; }}
+function signedIn() {{ return KEY_WHO.state === 'ok'; }}
+function updateUrl() {{}}
+function applyOrientation() {{}}
+function pollEngine() {{}}
+function pollPositions() {{}}
+function pollClock() {{}}
+function pollComments() {{}}
+function startEventStream() {{}}
+function renderGameEnd() {{}}
+function boardShapes() {{ return []; }}
+const pending = [];
+function fetch(url) {{
+  return new Promise(resolve => pending.push({{ url, resolve }}));
+}}
+function deferJson(colors) {{
+  return {{ ok: true, json: () => Promise.resolve({{ colors }}) }};
+}}
+{snippets}
+(async () => {{
+  // 1. Initial load while /api/me is pending must not wipe ?viewer=player_black.
+  await refreshGameEnd();
+  assert.equal(roleSelect.value, 'player_black');
+  assert.equal(ORIENT, 'black');
+
+  // 2. Switching to game-b resets result, pin and board lastMove immediately.
+  KEY_WHO = {{ state: 'ok', player: 'alice' }};
+  CURRENT_GAME = 'game-b';
+  resetAndPoll();
+  assert.equal(lastResult, '*');
+  assert.equal(userPinned, false);
+  assert.deepEqual(POS, []);
+  assert.deepEqual(calls.at(-1), {{ fen: null, turn: null, interactive: false, lastMove: undefined }});
+
+  // 3. Out-of-order /seat reads on game-b : the older response must be ignored.
+  const first = refreshGameEnd();
+  const second = refreshGameEnd();
+  const [req1, req2] = pending.splice(0, 2);
+  req2.resolve(deferJson([]));
+  await second;
+  req1.resolve(deferJson(['white']));
+  await first;
+  assert.equal(roleSelect.value, 'spectator');
+  assert.equal(ORIENT, '');
+  assert.deepEqual(GAME_END.colors, []);
+
+  // 4. Switching to game-b at ply 0 clears lastMove via draw().
+  POS = [{{ fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', from: null, to: null }}];
+  idx = 0;
+  draw();
+  assert.equal(calls.at(-1).lastMove, undefined);
+
+  // 5. Game-c where the player sits at White sets player_white.
+  CURRENT_GAME = 'game-c';
+  const whiteReq = refreshGameEnd();
+  pending.shift().resolve(deferJson(['white']));
+  await whiteReq;
+  assert.equal(roleSelect.value, 'player_white');
+
+  // 6. Leaving any server game drops player_white to spectator…
+  CURRENT_GAME = '';
+  await refreshGameEnd();
+  assert.equal(roleSelect.value, 'spectator');
+
+  // 7. …but preserves a non-seat manual role such as arbiter.
+  roleSelect.value = 'arbiter';
+  await refreshGameEnd();
+  assert.equal(roleSelect.value, 'arbiter');
+
+  console.log('OK');
+}})().catch(err => {{ console.error(err); process.exit(1); }});
+"""
+    proc = subprocess.run([node, "-e", script], capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, proc.stderr or proc.stdout
+    assert proc.stdout.strip() == "OK"
 
 
 def test_the_last_move_is_the_games_own() -> None:

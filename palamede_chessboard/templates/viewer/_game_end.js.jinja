@@ -33,22 +33,30 @@ function updateGameEnd(data) {
   renderGameEnd();
 }
 
+let GAME_END_SEQ = 0;
+
 async function refreshGameEnd() {
+  const seq = ++GAME_END_SEQ;
   const game = gameId();
   GAME_END = { colors: [], data: null, note: '' };
   renderGameEnd();
-  if (!game) return;
+  if (!game) { applySeatRole([]); return; }  // left any server game : drop stale player role (#337)
+  if (KEY_WHO.state === 'checking') return;  // wait for /api/me before dropping ?viewer=
   if (!signedIn()) { applySeatRole([]); return; }  // no session, no seat (#337)
   try {
     // The session cookie says who asks (#351) : the page holds no token.
     const r = await fetch('/api/games/' + encodeURIComponent(game) + '/seat', { cache: 'no-store' });
     if (gameId() !== game) return;
-    GAME_END.colors = r.ok ? ((await r.json()).colors || []) : [];
+    if (seq !== GAME_END_SEQ) return;
+    const colors = r.ok ? ((await r.json()).colors || []) : [];
+    if (seq !== GAME_END_SEQ || gameId() !== game) return;
+    GAME_END.colors = colors;
     applySeatRole(GAME_END.colors);
     renderGameEnd();
   } catch (_) {
     // Seat unreadable (network, restart) : no seat either, never the previous
     // game's role (review Junior #343). No buttons : the game still shows.
+    if (seq !== GAME_END_SEQ) return;
     if (gameId() === game) applySeatRole([]);
   }
 }
