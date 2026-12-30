@@ -93,4 +93,9 @@ def test_tool_order_is_unchanged() -> None:
         "chess_get_board_annotations",
         "chess_list_repertoire_chapters",
         "chess_explain_repertoire_position",
+        "chess_coach_exercises",
+        "chess_coach_start",
+        "chess_coach_answer",
+        "chess_coach_progress",
+        "chess_coach_report",
     ]

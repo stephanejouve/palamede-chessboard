@@ -28,21 +28,19 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from palamede_chessboard.chessboard_state import ChessboardError, GameNotFoundError, GameState
+from palamede_chessboard.chessboard_state import ChessboardError, GameNotFoundError
 from palamede_chessboard.coach import play, progress
 from palamede_chessboard.coach.store import (
     EXERCISE_STATES,
     CoachStoreError,
     read_exercises,
-    read_report,
 )
-from palamede_chessboard.players import registry
 from palamede_chessboard.viewer.models import _games_dir, _not_found_detail
 from palamede_chessboard.viewer.routers.players import player_of_token
 
 log = logging.getLogger(__name__)
 
-STORE_UNREADABLE = "Exercices illisibles : rien n'est changé"
+STORE_UNREADABLE = play.STORE_UNREADABLE
 
 
 class AnswerPayload(BaseModel):
@@ -109,31 +107,14 @@ def _run(action):
         raise _store_error(exc) from exc
 
 
-def _ids(*names: str | None) -> set[str]:
-    """Normalised ids of ``names`` ; a name no account carries gives none."""
-    found = set()
-    for name in names:
-        try:
-            found.add(registry.player_id_of(name))
-        except registry.RegistryError:
-            continue
-    return found
-
-
 def report_for_token(game_id: str, request: Request) -> dict:
     """The report of ``game_id`` if the token plays in it or arbitrates it."""
     who = player_of_token(request)["player"]
-    gdir = _games_dir()
     try:
-        state = GameState.load(game_id, games_dir=gdir)
+        return play.report_for_player(_games_dir(), who, game_id)
     except GameNotFoundError as exc:
         raise HTTPException(404, _not_found_detail(game_id)) from exc
     except ChessboardError as exc:
         raise HTTPException(400, str(exc)) from exc
-    meta = state.metadata
-    if who not in _ids(meta.white, meta.black, meta.arbiter):
-        raise HTTPException(403, "Rapport réservé aux joueurs et à l'arbitre de la partie")
-    found = read_report(gdir, game_id)
-    if found is None:
-        raise HTTPException(404, "Pas encore de rapport pour cette partie")
-    return found
+    except play.ExerciseError as exc:
+        raise HTTPException(exc.status, exc.message) from exc

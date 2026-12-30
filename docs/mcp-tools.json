@@ -623,7 +623,7 @@
         ]
       },
       "http": null,
-      "http_note": "Sous-ensemble des coups d'un joueur classés par chess_analyze_game ; le rapport coach HTTP (GET /api/coach/reports/{game_id}) est d'une autre nature et n'a pas d'outil : #265."
+      "http_note": "Sous-ensemble des coups d'un joueur classés par chess_analyze_game ; le rapport coach HTTP (GET /api/coach/reports/{game_id}) est d'une autre nature et dispose de chess_coach_report (#265)."
     },
     {
       "name": "chess_get_player_preferences",
@@ -822,6 +822,91 @@
         ]
       },
       "http": "GET /api/me/repertoire/{color}/explain"
+    },
+    {
+      "name": "chess_coach_exercises",
+      "description": "The caller's coach exercises (GET /api/coach/exercises, #265) : identity comes from the Bearer token only, never a parameter. Solutions are hidden until an exercise is solved. Optional ``state`` filters by state. Refused without a valid token.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "solved",
+              "failed"
+            ],
+            "description": "filtrer par état de l'exercice"
+          }
+        }
+      },
+      "http": "GET /api/coach/exercises"
+    },
+    {
+      "name": "chess_coach_start",
+      "description": "Start one of the caller's coach exercises (POST /api/coach/exercises/{id}/start, #265) : opens an unrated ``exo.*`` game on the exercise's position and returns ``game_id`` and ``exercise`` (no solution before solved). Idempotent on an untouched open game ; closes any other open exercise. Refused without a valid token or while a live game goes through the position.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "exercise_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "exercise_id"
+        ]
+      },
+      "http": "POST /api/coach/exercises/{exercise_id}/start"
+    },
+    {
+      "name": "chess_coach_answer",
+      "description": "Answer an ``attacked`` coach exercise (POST /api/coach/exercises/{id}/answer, #265) with the squares of the pieces en prise (a1..h8, at most 16). Returns ``exercise`` (solution hidden until solved cleanly). Refused without a valid token or while a live game goes through the position.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "exercise_id": {
+            "type": "string"
+          },
+          "squares": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 16,
+            "description": "cases des pièces en prise (a1 à h8, 16 au plus)"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "squares"
+        ]
+      },
+      "http": "POST /api/coach/exercises/{exercise_id}/answer"
+    },
+    {
+      "name": "chess_coach_progress",
+      "description": "The caller's coach progress (GET /api/coach/progress, #265) : mistakes in recent games, per-motif exercise counts, next suggested exercise, queue and reminder ; no position nor solution. Identity from the Bearer token only. Refused without a valid token.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "http": "GET /api/coach/progress"
+    },
+    {
+      "name": "chess_coach_report",
+      "description": "The coach diagnosis report of a game (GET /api/coach/reports/{game_id}, #265). Reserved to the game's players and arbiter (from the Bearer token). Refused without a valid token.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "game_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "game_id"
+        ]
+      },
+      "http": "GET /api/coach/reports/{game_id}"
     }
   ],
   "routes_without_tool": {
@@ -831,9 +916,6 @@
     "GET /": "Page HTML du viewer.",
     "GET /api/admin/players": "#362 : l'administration des comptes se fait depuis la page du viewer, jeton de récupération de l'administrateur redemandé ; l'exploitant a palamede-players.",
     "GET /api/board.svg": "Rendu SVG pour le navigateur.",
-    "GET /api/coach/exercises": "#265 : le domaine coach (exercices, progression, rapports) n'a aucun outil MCP.",
-    "GET /api/coach/progress": "#265 : le domaine coach (exercices, progression, rapports) n'a aucun outil MCP.",
-    "GET /api/coach/reports/{game_id}": "#265 : le domaine coach (exercices, progression, rapports) n'a aucun outil MCP.",
     "GET /api/games/{game_id}/stream": "Server-Sent Events ; le MCP est en requête-réponse, un agent relit chess_view_state.",
     "GET /api/health": "Santé HTTP du viewer ; le serveur MCP répond sur /healthz.",
     "GET /api/me/imports": "#376 : une partie importée est privée au joueur du jeton ; chess_import_game attend, comme le répertoire, que le MCP refuse l'appelant non authentifié (mode strict, #268).",
@@ -852,8 +934,6 @@
     "POST /api/admin/players/{player_id}/disable": "#362 : l'administration des comptes se fait depuis la page du viewer, jeton de récupération de l'administrateur redemandé ; l'exploitant a palamede-players.",
     "POST /api/admin/players/{player_id}/enable": "#362 : l'administration des comptes se fait depuis la page du viewer, jeton de récupération de l'administrateur redemandé ; l'exploitant a palamede-players.",
     "POST /api/admin/players/{player_id}/tokens/{token_id}/revoke": "#362 : l'administration des comptes se fait depuis la page du viewer, jeton de récupération de l'administrateur redemandé ; l'exploitant a palamede-players.",
-    "POST /api/coach/exercises/{exercise_id}/answer": "#265 : le domaine coach (exercices, progression, rapports) n'a aucun outil MCP.",
-    "POST /api/coach/exercises/{exercise_id}/start": "#265 : le domaine coach (exercices, progression, rapports) n'a aucun outil MCP.",
     "POST /api/device/approve": "#351 : l'appairage d'un échiquier se fait entre l'échiquier et la page /appairer ; un agent a déjà son jeton.",
     "POST /api/device/code": "#351 : l'appairage d'un échiquier se fait entre l'échiquier et la page /appairer ; un agent a déjà son jeton.",
     "POST /api/device/lookup": "#351 : l'appairage d'un échiquier se fait entre l'échiquier et la page /appairer ; un agent a déjà son jeton.",

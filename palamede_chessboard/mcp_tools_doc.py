@@ -12,8 +12,8 @@ route of ``docs/openapi.json`` names the MCP tool that triggers the same
 server operation, or the reason it has none ; every tool names its route, or
 the reason it has none. A route or a tool missing from these tables fails
 the parity test : a new route decides its MCP twin at once. The reasons
-that are open gaps point to their issue (#265 coach, #267 list_games and
-positions) and disappear as they are delivered.
+that are open gaps point to their issue (#267 list_games and positions)
+and disappear as they are delivered.
 
 The document carries no version : release-please would have to bump it
 (``extra-files``, #271) for nothing, the tools do not change at a release.
@@ -33,6 +33,11 @@ DOC_PATH = Path(__file__).resolve().parents[1] / "docs" / "mcp-tools.json"
 #: HTTP route → the MCP tool that triggers the same server operation.
 ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("get", "/api/clock"): "chess_clock_state",
+    ("get", "/api/coach/exercises"): "chess_coach_exercises",
+    ("post", "/api/coach/exercises/{exercise_id}/start"): "chess_coach_start",
+    ("post", "/api/coach/exercises/{exercise_id}/answer"): "chess_coach_answer",
+    ("get", "/api/coach/progress"): "chess_coach_progress",
+    ("get", "/api/coach/reports/{game_id}"): "chess_coach_report",
     ("get", "/api/commentary"): "chess_get_commentary",
     ("post", "/api/commentary"): "chess_post_commentary",
     ("get", "/api/annotations"): "chess_get_board_annotations",
@@ -56,7 +61,6 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("get", "/api/raw"): "chess_get_raw_pgn",
 }
 
-_COACH = "#265 : le domaine coach (exercices, progression, rapports) n'a aucun outil MCP."
 _TABLIER = (
     "Pont du Tablier (eBoard Chessnut) : déclaration et synchronisation d'un échiquier "
     "physique, sans objet pour un agent."
@@ -112,11 +116,6 @@ ROUTES_WITHOUT_TOOL: dict[tuple[str, str], str] = {
         "#267 : pas d'équivalent direct ; chess_view_state donne l'historique SAN et les "
         "positions sont à recalculer."
     ),
-    ("get", "/api/coach/exercises"): _COACH,
-    ("post", "/api/coach/exercises/{exercise_id}/start"): _COACH,
-    ("post", "/api/coach/exercises/{exercise_id}/answer"): _COACH,
-    ("get", "/api/coach/progress"): _COACH,
-    ("get", "/api/coach/reports/{game_id}"): _COACH,
     ("get", "/api/me/tokens"): _OWN_TOKENS,
     ("delete", "/api/me/tokens/{token_id}"): _OWN_TOKENS,
     ("post", "/api/session"): _BROWSER_SESSION,
@@ -172,7 +171,8 @@ TOOLS_WITHOUT_ROUTE: dict[str, str] = {
     ),
     "chess_get_my_mistakes": (
         "Sous-ensemble des coups d'un joueur classés par chess_analyze_game ; le rapport coach "
-        "HTTP (GET /api/coach/reports/{game_id}) est d'une autre nature et n'a pas d'outil : #265."
+        "HTTP (GET /api/coach/reports/{game_id}) est d'une autre nature et dispose de "
+        "chess_coach_report (#265)."
     ),
     "chess_get_player_preferences": (
         "Préférence max_concurrent du matchmaking entre agents (#38) ; le viewer ne fait pas "
