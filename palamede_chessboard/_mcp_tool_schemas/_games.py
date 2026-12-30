@@ -9,6 +9,7 @@ from __future__ import annotations
 from mcp.types import Tool
 
 from palamede_chessboard.chess_elo import PROVISIONAL_GAMES
+from palamede_chessboard.viewer.games_query import DEFAULT_LIMIT, MAX_LIMIT
 
 SCHEMAS: list[Tool] = [
     Tool(
@@ -117,29 +118,73 @@ SCHEMAS: list[Tool] = [
     Tool(
         name="chess_list_games",
         description=(
-            "Enumerate games available on the shared board. Returns a "
-            "list of summaries (game_id, white, black, result, ply, "
-            "turn, is_game_over, mtime) sorted by mtime desc. Use "
-            "``player`` to filter to one agent's games (matches "
-            "white OR black, case-insensitive). Use "
-            "``active_only=true`` to drop finished games. Malformed "
-            "PGN files are skipped. Lets a caller discover its "
-            "game_id without touching the filesystem."
+            "Enumerate games available on the shared board, mirroring "
+            "``GET /api/games`` (#267). Returns ``in_progress`` (all "
+            "matching games still at ``*``, never paged) and ``completed`` "
+            "(one ``offset``/``limit`` page of matching finished games) "
+            "with ``completed_total`` and ``has_more``, each entry "
+            "(game_id, white, black, result, ply, turn, is_game_over, "
+            "mtime, rated, date) sorted by mtime desc. Use ``q`` for a "
+            "case-insensitive substring match on game_id/white/black, "
+            "``player`` for an identity filter (normalised via "
+            "``normalize_identity``), ``exercises=false`` to hide finished "
+            "unrated games, and ``active_only=true`` to drop finished "
+            "games altogether. Malformed PGN files are skipped."
         ),
         inputSchema={
             "type": "object",
             "properties": {
+                "q": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "default": "",
+                    "description": (
+                        "Case-insensitive substring matched against game_id, white or black."
+                    ),
+                },
                 "player": {
                     "type": "string",
+                    "maxLength": 64,
+                    "default": "",
                     "description": (
                         "Keep only games where white or black matches "
-                        "this identifier (case-insensitive)."
+                        "this player identity (normalised via "
+                        "``normalize_identity``)."
                     ),
+                },
+                "exercises": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": (
+                        "Include finished unrated games (default true). "
+                        "Pass false to hide them while keeping active "
+                        "exercises visible."
+                    ),
+                },
+                "limit": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": MAX_LIMIT,
+                    "default": DEFAULT_LIMIT,
+                    "description": (
+                        f"Maximum finished games per page (0..{MAX_LIMIT}, "
+                        f"default {DEFAULT_LIMIT}). Does not page "
+                        "in-progress games."
+                    ),
+                },
+                "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0,
+                    "description": "Offset into the matching finished games.",
                 },
                 "active_only": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Keep only games whose result is still ``*``.",
+                    "description": (
+                        "Keep only games whose result is still ``*`` "
+                        "(``completed`` is empty, ``completed_total`` is 0)."
+                    ),
                 },
             },
         },
