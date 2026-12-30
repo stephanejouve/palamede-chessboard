@@ -55,7 +55,7 @@ from palamede_chessboard.chessboard_state import (
     StalePlyError,
 )
 from palamede_chessboard.coach import play as exercise_play
-from palamede_chessboard.players.observe import auth_mode, observe
+from palamede_chessboard.players.observe import auth_mode, enforce, observe
 
 __all__ = [
     "ARBITER_DAEMON_PIDFILE",
@@ -97,15 +97,27 @@ def _request_headers():
     return getattr(request, "headers", None)
 
 
+async def _check_auth(name: str, arguments: dict, headers, games_dir) -> dict | None:
+    """Apply ``PALAMEDE_AUTH_MODE`` (``observe`` journals, ``strict`` refuses ; #34, #268)."""
+    mode = auth_mode()
+    if mode not in ("observe", "strict"):
+        return None
+    transport = "stdio" if headers is None else "http"
+    if mode == "observe":
+        await asyncio.to_thread(observe, name, arguments, headers, games_dir, transport=transport)
+        return None
+    return await asyncio.to_thread(
+        enforce, name, arguments, headers, games_dir, transport=transport
+    )
+
+
 @server.call_tool()
 async def call_tool(name: str, arguments: dict) -> list[TextContent]:
     games_dir = _games_dir()
     headers = _request_headers()
-    # #34 step 2 : PALAMEDE_AUTH_MODE=observe journals the verdict, never refuses.
-    # Its disk accesses go to a thread, not to the event loop of every call (#65).
-    if auth_mode() == "observe":
-        transport = "stdio" if headers is None else "http"
-        await asyncio.to_thread(observe, name, arguments, headers, games_dir, transport=transport)
+    refused = await _check_auth(name, arguments, headers, games_dir)
+    if refused is not None:
+        return _mcp_response(refused)
     # Every call sets it : a handler never sees the previous caller's identity.
     REQUEST_HEADERS.set(headers)
     try:
