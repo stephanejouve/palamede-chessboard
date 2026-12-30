@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import chess
@@ -68,6 +70,8 @@ class TestWording:
             "Coup refusé : Tf1 n'est pas possible dans cette position."
         )
         assert refusals.not_possible("aucune pièce en e4") == "Coup refusé : aucune pièce en e4."
+        assert refusals.not_possible("") == refusals.NO_MOVE
+        assert refusals.not_possible("   ") == refusals.NO_MOVE
 
 
 class TestMoveRefusals:
@@ -205,3 +209,113 @@ class TestPage:
         assert "'HTTP ' + r.status" not in play
         assert "showMoveError(verdict.message);" in BOARD_JS
         assert "errorEl.hidden = false;" in BOARD_JS and "errorEl.hidden = true;" in BOARD_JS
+
+    def test_reset_hides_banner_and_stale_refusal_is_ignored(self) -> None:
+        """#332 : switching games hides stale errors and ignores late refusals."""
+        play = (TEMPLATES_DIR / "viewer" / "_play.js.jinja").read_text(encoding="utf-8")
+        assert "hideMoveError();" in BOARD_JS[BOARD_JS.index("if (!fen)") :]
+        assert "if (window.gameId() !== gid) return;" in BOARD_JS
+        assert "if (gameId() !== gid) return { ok: false, message:" in play
+        assert "detail.trim() ? detail : 'Coup refusé par le serveur.'" in play
+
+    def test_refusal_feedback_behavior_in_js(self) -> None:
+        """Execute _play.js and _board.js refusal logic under Node."""
+        node = shutil.which("node")
+        if node is None:
+            pytest.skip("node not installed")
+        play_js = (TEMPLATES_DIR / "viewer" / "_play.js.jinja").read_text(encoding="utf-8")
+        board_no_import = re.sub(r"^import .*?;\n", "", BOARD_JS, count=1, flags=re.M)
+        # Keep only the pure functions + __cgSetFen up to Chessground(...) creation.
+        board_head = board_no_import[: board_no_import.index("cg = Chessground(")]
+        script = f"""
+const assert = require('node:assert/strict');
+let CURRENT_GAME = 'g1';
+let polled = 0;
+let cancelled = 0;
+const setCalls = [];
+const errorStub = {{ textContent: '', hidden: true }};
+const boardStub = {{ classList: {{ add() {{}} }} }};
+const document = {{
+  getElementById(id) {{ return id === 'board' ? boardStub : id === 'move-error' ? errorStub : null; }},
+}};
+const window = {{
+  gameId: () => CURRENT_GAME,
+  playGameMove: null,
+}};
+function gameId() {{ return CURRENT_GAME; }}
+async function pollPositions() {{ polled += 1; }}
+const pending = [];
+function fetch(url, opts) {{
+  return new Promise(resolve => pending.push({{ url, opts, resolve }}));
+}}
+{play_js}
+window.playGameMove = playGameMove;
+{board_head}
+cg = {{
+  state: {{ pieces: new Map([['f1', {{ role: 'rook', color: 'white' }}]]) }},
+  set(cfg) {{ setCalls.push(cfg); }},
+  setAutoShapes() {{}},
+  cancelMove() {{ cancelled += 1; }},
+  cancelPremove() {{}},
+}};
+
+(async () => {{
+  // 1. Blank message never shows an empty banner.
+  showMoveError('   ');
+  assert.equal(errorStub.hidden, false);
+  assert.equal(errorStub.textContent, 'Coup refusé par le serveur.');
+
+  // 2. Board reset (__cgSetFen(null, ...)) hides the previous error banner.
+  window.__cgSetFen(null, null, false);
+  assert.equal(errorStub.hidden, true);
+
+  // 3. Illegal move refusal restores board and displays server's French message.
+  window.__cgSetFen('start', 'white', true, undefined);
+  const drop1 = onUserDrop('h1', 'f1');
+  pending.shift().resolve({{
+    ok: false,
+    json: () => Promise.resolve({{ detail: "Coup refusé : Tf1 n'est pas possible dans cette position." }}),
+  }});
+  await drop1;
+  assert.equal(errorStub.hidden, false);
+  assert.equal(errorStub.textContent, "Coup refusé : Tf1 n'est pas possible dans cette position.");
+  assert.equal(cancelled, 1);
+
+  // 4. Empty detail from server falls back to French message.
+  const drop2 = onUserDrop('h1', 'f1');
+  pending.shift().resolve({{
+    ok: false,
+    json: () => Promise.resolve({{ detail: '   ' }}),
+  }});
+  await drop2;
+  assert.equal(errorStub.hidden, false);
+  assert.equal(errorStub.textContent, 'Coup refusé par le serveur.');
+
+  // 5. Game switch while POST is in flight ignores the late refusal and keeps banner hidden.
+  const cancelBefore = cancelled;
+  const drop3 = onUserDrop('h1', 'f1');
+  CURRENT_GAME = 'g2';
+  window.__cgSetFen(null, null, false);
+  pending.shift().resolve({{
+    ok: false,
+    json: () => Promise.resolve({{ detail: 'Coup refusé : la partie est terminée.' }}),
+  }});
+  await drop3;
+  assert.equal(errorStub.hidden, true);
+  assert.equal(cancelled, cancelBefore);
+
+  // 6. Game switch while a 200 OK POST is in flight does not poll the old game.
+  CURRENT_GAME = 'g2';
+  const okMove = playGameMove('e2e4');
+  CURRENT_GAME = 'g3';
+  pending.shift().resolve({{ ok: true, json: () => Promise.resolve({{}}) }});
+  const res = await okMove;
+  assert.equal(res.ok, false);
+  assert.equal(polled, 0);
+
+  console.log('OK');
+}})().catch(err => {{ console.error(err); process.exit(1); }});
+"""
+        proc = subprocess.run([node, "-e", script], capture_output=True, text=True, check=False)
+        assert proc.returncode == 0, proc.stderr or proc.stdout
+        assert proc.stdout.strip() == "OK"

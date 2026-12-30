@@ -40,6 +40,9 @@ END_OPPONENT_OFFERED = "Votre adversaire propose déjà la nulle : acceptez-la o
 END_NO_OFFER = "Aucune proposition de nulle en cours."
 END_OWN_OFFER = "C'est votre propre proposition : votre adversaire doit répondre."
 END_REFUSED = "Action refusée dans l'état actuel de la partie."
+END_UNKNOWN_SIDE = (
+    "Action refusée : camp inconnu (attendu : white, black, ou un joueur de la partie)."
+)
 
 #: Who may act : the code of :func:`players.observe.authorize_move`, the HTTP
 #: status and the text. The viewer's ``X-Refusal-Code`` and the MCP ``code``
@@ -71,6 +74,8 @@ def attempted(board: chess.Board, move: chess.Move) -> str:
 
 def not_possible(what: str) -> str:
     """« Coup refusé : Tf1 n'est pas possible dans cette position. »"""
+    if not what.strip():
+        return NO_MOVE
     if what.startswith("aucune pièce"):
         return f"Coup refusé : {what}."
     return f"Coup refusé : {what} n'est pas possible dans cette position."
@@ -96,6 +101,8 @@ NOTATION = {
 
 def move_refused(kind: str, san: str, suggestion: str = "") -> str:
     """The text of a refused SAN : by its notation when the move is legal, else :func:`not_possible`."""
+    if not san.strip():
+        return NO_MOVE
     entry = NOTATION.get(kind)
     if entry is None:
         return not_possible(french_san(san))
