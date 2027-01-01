@@ -247,6 +247,12 @@ def test_compute_hardware_state_in_node() -> None:
         "    expected\n"
         "  ),\n"
         "  mouse: computeHardwareState({ connected: false, fen: null }, null, null, expected),\n"
+        "  clockHeld: computeHardwareState({ connected: false, fen: null }, null,\n"
+        "    { board_sides: ['white'], held: true, stale_sides: [] }, expected),\n"
+        "  clockStale: computeHardwareState({ connected: false, fen: null }, null,\n"
+        "    { board_sides: ['white'], held: false, stale_sides: ['white'] }, expected),\n"
+        "  clockOk: computeHardwareState({ connected: false, fen: null }, null,\n"
+        "    { board_sides: ['white'], held: false, stale_sides: [] }, expected),\n"
         "};\n"
         "process.stdout.write(JSON.stringify(out));\n"
     )
@@ -263,3 +269,12 @@ def test_compute_hardware_state_in_node() -> None:
     assert result["chessnutDesynced"]["sync"] == "desynced"
     assert result["mouse"]["source"] == "mouse"
     assert result["mouse"]["sync"] == "disconnected"
+    # The Tablier seen through the clock (no report yet) : held or stale is
+    # desynced, otherwise synced (review Admin #429).
+    for case, sync in (
+        ("clockHeld", "desynced"),
+        ("clockStale", "desynced"),
+        ("clockOk", "synced"),
+    ):
+        assert result[case]["source"] == "chessnut", case
+        assert result[case]["sync"] == sync, case
