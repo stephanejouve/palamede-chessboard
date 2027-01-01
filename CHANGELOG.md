@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.48.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.47.1...v0.48.0) (2027-01-01)
+
+
+### Features
+
+* **mcp,api:** align chess_list_games with GET /api/games ([#267](https://github.com/stephanejouve/palamede-chessboard/issues/267)) ([#432](https://github.com/stephanejouve/palamede-chessboard/issues/432)) ([30599b3](https://github.com/stephanejouve/palamede-chessboard/commit/30599b35a40a6a1adb08dbb8e2344612cb95a893))
+* **mcp,auth:** enforce strict authentication mode on MCP calls ([#268](https://github.com/stephanejouve/palamede-chessboard/issues/268)) ([#434](https://github.com/stephanejouve/palamede-chessboard/issues/434)) ([45846ae](https://github.com/stephanejouve/palamede-chessboard/commit/45846ae361e5a3d5318576c655127d38509d4370))
+* **mcp,coach:** expose coach exercises, progress and report tools ([#265](https://github.com/stephanejouve/palamede-chessboard/issues/265)) ([#433](https://github.com/stephanejouve/palamede-chessboard/issues/433)) ([04bad3a](https://github.com/stephanejouve/palamede-chessboard/commit/04bad3aa6b52520aa4924bc2f599fed66381dddd))
+* **viewer:** barre de statut matériel unifiée et endpoint /api/hardware/status ([#147](https://github.com/stephanejouve/palamede-chessboard/issues/147), [#298](https://github.com/stephanejouve/palamede-chessboard/issues/298), [#396](https://github.com/stephanejouve/palamede-chessboard/issues/396)) ([#429](https://github.com/stephanejouve/palamede-chessboard/issues/429)) ([3425481](https://github.com/stephanejouve/palamede-chessboard/commit/3425481717cf0a92265b132097795d1e642da331))
+* **viewer:** pratiquer depuis la position d'étude — Réviser depuis ici et Jouer vs Maia ([#407](https://github.com/stephanejouve/palamede-chessboard/issues/407), [#320](https://github.com/stephanejouve/palamede-chessboard/issues/320)) ([#428](https://github.com/stephanejouve/palamede-chessboard/issues/428)) ([2de5224](https://github.com/stephanejouve/palamede-chessboard/commit/2de5224b89c00252f2c6177422dbbc8575d9f400))
+* **viewer:** un rechargement garde la lecture ou la révision en cours ([#427](https://github.com/stephanejouve/palamede-chessboard/issues/427)) ([3367abc](https://github.com/stephanejouve/palamede-chessboard/commit/3367abc2a4d1a3cacd71133647b994d1f8ecedd8))
+
+
+### Bug Fixes
+
+* **viewer,mcp:** align French refusal feedback on moves and game-end actions ([#332](https://github.com/stephanejouve/palamede-chessboard/issues/332)) ([#431](https://github.com/stephanejouve/palamede-chessboard/issues/431)) ([a94d39d](https://github.com/stephanejouve/palamede-chessboard/commit/a94d39df7f5da112efe4da48c9ee30d43200ab14))
+* **viewer:** reset stale role, result and pin on game switch ([#337](https://github.com/stephanejouve/palamede-chessboard/issues/337)) ([#430](https://github.com/stephanejouve/palamede-chessboard/issues/430)) ([ce7d4ff](https://github.com/stephanejouve/palamede-chessboard/commit/ce7d4ff76571617daa55c6d0438920f60e0ee630))
+
+
+### Tests
+
+* **mcp:** strengthen HTTP/MCP parity and docs contract tests ([#269](https://github.com/stephanejouve/palamede-chessboard/issues/269)) ([#435](https://github.com/stephanejouve/palamede-chessboard/issues/435)) ([d9c4e44](https://github.com/stephanejouve/palamede-chessboard/commit/d9c4e44658f242af9e71bec94d7675aaf53ef0a6))
+* **viewer:** la restauration au rechargement ne s'exécute qu'une fois ([#437](https://github.com/stephanejouve/palamede-chessboard/issues/437)) ([c8cd3ee](https://github.com/stephanejouve/palamede-chessboard/commit/c8cd3eea01b0307cc9cecc3ee72988cb506d612e))
+
 ## [0.47.1](https://github.com/stephanejouve/palamede-chessboard/compare/v0.47.0...v0.47.1) (2026-12-28)
 
 
