@@ -28,6 +28,9 @@ from palamede_chessboard.chessboard_state import (
     list_games,
 )
 from palamede_chessboard.cours import create_lesson
+from palamede_chessboard.viewer.games_query import DEFAULT_LIMIT, MAX_LIMIT, select_games
+
+_MAX_QUERY_LENGTH = 64
 
 
 async def _handle_chess_create_game(arguments: dict, games_dir: Path) -> dict:
@@ -94,13 +97,61 @@ async def _handle_chess_view_state(arguments: dict, games_dir: Path) -> dict:
     return {"status": "ok", "state": state.to_state_dict()}
 
 
+def _opt_str(arguments: dict, name: str) -> str:
+    value = arguments.get(name, "")
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ChessboardError(f"{name} must be a string, got {value!r}")
+    if len(value) > _MAX_QUERY_LENGTH:
+        raise ChessboardError(f"{name} must be at most {_MAX_QUERY_LENGTH} characters")
+    return value
+
+
+def _opt_bool(arguments: dict, name: str, default: bool) -> bool:
+    value = arguments.get(name, default)
+    if value is None:
+        return default
+    if not isinstance(value, bool):
+        raise ChessboardError(f"{name} must be a JSON boolean (true/false), got {value!r}")
+    return value
+
+
+def _opt_int(
+    arguments: dict,
+    name: str,
+    default: int,
+    *,
+    minimum: int,
+    maximum: int | None = None,
+) -> int:
+    value = arguments.get(name, default)
+    if value is None:
+        return default
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ChessboardError(f"{name} must be an integer, got {value!r}")
+    if value < minimum or (maximum is not None and value > maximum):
+        bound = f"{minimum}..{maximum}" if maximum is not None else f">= {minimum}"
+        raise ChessboardError(f"{name} must be {bound}, got {value}")
+    return value
+
+
 async def _handle_chess_list_games(arguments: dict, games_dir: Path) -> dict:
-    games = list_games(
-        games_dir,
-        player=arguments.get("player"),
-        active_only=bool(arguments.get("active_only", False)),
+    q = _opt_str(arguments, "q")
+    player = _opt_str(arguments, "player")
+    exercises = _opt_bool(arguments, "exercises", True)
+    active_only = _opt_bool(arguments, "active_only", False)
+    limit = _opt_int(arguments, "limit", DEFAULT_LIMIT, minimum=0, maximum=MAX_LIMIT)
+    offset = _opt_int(arguments, "offset", 0, minimum=0)
+    selected = select_games(
+        list_games(games_dir, active_only=active_only),
+        q=q,
+        player=player,
+        exercises=exercises,
+        limit=limit,
+        offset=offset,
     )
-    return {"status": "ok", "count": len(games), "games": games}
+    return {"status": "ok", **selected}
 
 
 def _collect_elo_players(board: Any, player_filter: str | None) -> list[dict[str, Any]]:
