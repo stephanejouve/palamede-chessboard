@@ -25,6 +25,7 @@ function startEventStream() {
     try { data = JSON.parse(e.data); } catch (_) { return; }
     if (data && data.error) { setOffline(data.error); return; }
     updateGameEnd(data);
+    if (typeof refreshHardwareState === 'function') refreshHardwareState();
     // Full refresh — the SSE payload is a change notification, not a
     // replacement for /api/positions (which has the full replay data
     // the moves-list UI needs).
@@ -82,10 +83,12 @@ function renderElo(j) {
 if (gameId()) resetAndPoll();
 else if (!IMPORT_ID) setIdle();
 pollElo();  // viewer-wide, independent of game_id
+pollHardwareStatus();  // unified hardware status pill (#147 step 5)
 // Polling is kept as a safety net for the case where SSE is blocked
 // (proxy, adblocker, network). Slower cadence than pre-SSE (was 2s).
 setInterval(pollPositions, 5000);
 setInterval(pollClock, 5000);
+setInterval(pollHardwareStatus, 5000);
 setInterval(renderClocks, 100);  // smooth countdown
 setInterval(pollComments, 3000);
 setInterval(pollAnnotations, 3000);  // a coach's shapes (#395)

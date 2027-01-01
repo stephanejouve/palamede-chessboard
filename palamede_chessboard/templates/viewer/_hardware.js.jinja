@@ -1,0 +1,167 @@
+// Unified hardware status bar (#147 step 5, #298, #396).
+// One state object (HARDWARE_STATE) and one compact pill in the header,
+// fed by Chessconnect (browser Adapter API), the Tablier app (POST/GET
+// /api/hardware/status with 15 s TTL), and the game's clock/SSE sync fields.
+const HW_ICONS = { chessnut: '♟', chessconnect: '🔌', mouse: '🖱' };
+const HW_LABELS = { chessnut: 'Tablier', chessconnect: 'Chessconnect', mouse: 'Souris' };
+const HW_SYNC_TEXT = {
+  synced: 'Synchronisé',
+  desynced: 'Désynchronisé — vérifier le plateau',
+  disconnected: 'Mode souris',
+};
+
+let HARDWARE_STATE = {
+  source: 'mouse',
+  sync: 'disconnected',
+  label: HW_LABELS.mouse,
+  tooltip: 'Mode souris / clavier actif. Aucun échiquier connecté (Tablier Chessnut ou Chessconnect).',
+  fen: null,
+};
+let HW_CHESSCONNECT = { connected: false, board: '', fen: null };
+let HW_CHESSNUT = null;  // snapshot from GET /api/hardware/status
+
+// Piece-placement field of a FEN (first token), or null if absent.
+function fenPlacement(fen) {
+  if (typeof fen !== 'string') return null;
+  const trimmed = fen.trim();
+  return trimmed ? trimmed.split(/\s+/)[0] : null;
+}
+
+// Compare two FENs by piece placement ; null if either side is unknown.
+function fenPlacementEqual(boardFen, expectedFen) {
+  const left = fenPlacement(boardFen);
+  const right = fenPlacement(expectedFen);
+  if (!left || !right) return null;
+  return left === right;
+}
+
+// The position the physical board should match : live ply for a server game,
+// displayed ply otherwise (study, review, drill, import).
+function expectedBoardFen() {
+  if (!POS || !POS.length) return null;
+  if (gameId()) return POS[POS.length - 1] ? POS[POS.length - 1].fen : null;
+  return POS[idx] ? POS[idx].fen : null;
+}
+
+function hwTooltip(source, sync, boardFen, expectedFen) {
+  const name = HW_LABELS[source] || HW_LABELS.mouse;
+  if (source === 'mouse' || sync === 'disconnected') {
+    return 'Mode souris / clavier actif. Aucun échiquier connecté (Tablier Chessnut ou Chessconnect).';
+  }
+  if (sync === 'desynced') {
+    const detail = boardFen && expectedFen ? ' (écart entre le plateau physique et la position affichée)' : '';
+    return name + ' connecté — désynchronisé' + detail + ' : vérifiez la mise en place des pièces.';
+  }
+  return name + ' connecté — position synchronisée avec le plateau affiché.';
+}
+
+function resolveReportedSync(reportedSync, boardFen, currentFen) {
+  const match = fenPlacementEqual(boardFen, currentFen);
+  if (match === false) return 'desynced';
+  if (match === true) return 'synced';
+  return reportedSync === 'desynced' ? 'desynced' : 'synced';
+}
+
+function resolveClockSync(clock) {
+  if (clock.held) return 'desynced';
+  if (Array.isArray(clock.stale_sides) && clock.stale_sides.length > 0) return 'desynced';
+  return 'synced';
+}
+
+// Pure calculation of the unified state from the three inputs.
+function computeHardwareState(chessconnect, chessnut, clock, currentFen) {
+  if (chessconnect && chessconnect.connected) {
+    const sync = resolveReportedSync('synced', chessconnect.fen, currentFen);
+    return {
+      source: 'chessconnect',
+      sync,
+      label: HW_LABELS.chessconnect,
+      tooltip: hwTooltip('chessconnect', sync, chessconnect.fen, currentFen),
+      fen: chessconnect.fen || null,
+    };
+  }
+  if (chessnut && chessnut.active && chessnut.source === 'chessnut' && chessnut.sync !== 'disconnected') {
+    const sync = resolveReportedSync(chessnut.sync, chessnut.fen, currentFen);
+    return {
+      source: 'chessnut',
+      sync,
+      label: HW_LABELS.chessnut,
+      tooltip: hwTooltip('chessnut', sync, chessnut.fen, currentFen),
+      fen: chessnut.fen || null,
+    };
+  }
+  if (clock && Array.isArray(clock.board_sides) && clock.board_sides.length > 0) {
+    const sync = resolveClockSync(clock);
+    return {
+      source: 'chessnut',
+      sync,
+      label: HW_LABELS.chessnut,
+      tooltip: hwTooltip('chessnut', sync, null, currentFen),
+      fen: null,
+    };
+  }
+  return {
+    source: 'mouse',
+    sync: 'disconnected',
+    label: HW_LABELS.mouse,
+    tooltip: hwTooltip('mouse', 'disconnected', null, null),
+    fen: null,
+  };
+}
+
+function renderHardwareStatus() {
+  const pill = document.getElementById('hw-status');
+  if (!pill) return;
+  const st = HARDWARE_STATE;
+  pill.dataset.source = st.source;
+  pill.dataset.sync = st.sync;
+  pill.title = st.tooltip;
+  pill.className = 'hw-pill sync-' + st.sync;
+  const icon = document.getElementById('hw-icon');
+  const label = document.getElementById('hw-label');
+  const sync = document.getElementById('hw-sync');
+  if (icon) icon.textContent = HW_ICONS[st.source] || HW_ICONS.mouse;
+  if (label) label.textContent = st.label;
+  if (sync) sync.textContent = HW_SYNC_TEXT[st.sync] || HW_SYNC_TEXT.disconnected;
+}
+
+function refreshHardwareState() {
+  HARDWARE_STATE = computeHardwareState(HW_CHESSCONNECT, HW_CHESSNUT, CLOCK, expectedBoardFen());
+  renderHardwareStatus();
+  return HARDWARE_STATE;
+}
+
+// Hook called by window.chessconnectAdapter (#396).
+function setChessconnectStatus(info) {
+  if (!info) return;
+  if (typeof info.connected === 'boolean') {
+    HW_CHESSCONNECT.connected = info.connected;
+    if (!info.connected) HW_CHESSCONNECT.fen = null;
+  }
+  if (typeof info.board === 'string') HW_CHESSCONNECT.board = info.board;
+  if (typeof info.fen === 'string' || info.fen === null) HW_CHESSCONNECT.fen = info.fen;
+  refreshHardwareState();
+}
+
+async function pollHardwareStatus() {
+  if (!signedIn()) {
+    HW_CHESSNUT = null;
+    refreshHardwareState();
+    return;
+  }
+  try {
+    const r = await fetch('/api/hardware/status', { cache: 'no-store' });
+    if (!r.ok) {
+      if (r.status === 401) HW_CHESSNUT = null;
+      refreshHardwareState();
+      return;
+    }
+    HW_CHESSNUT = await r.json();
+  } catch (_) {
+    HW_CHESSNUT = null;
+  }
+  refreshHardwareState();
+}
+
+document.addEventListener('palamede-session', pollHardwareStatus);
+refreshHardwareState();

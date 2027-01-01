@@ -52,6 +52,7 @@ async function pollPositions() {
     // A game ended without a move (on time at 0:00, #331) : no new position,
     // but the side to move gives way to the end.
     if (POS.length !== oldLen || ended) { draw(); list(); upd(); pollEngine(); }
+    refreshHardwareState();
     setOnline();
   } catch (e) {
     setOffline(e.message);
@@ -94,6 +95,7 @@ async function pollClock() {
     document.getElementById('clocks').style.display = CLOCK ? 'grid' : 'none';
     renderClocks();
     renderClockControl();  // the click that starts it, or who switched it off (#316)
+    if (typeof refreshHardwareState === 'function') refreshHardwareState();
   } catch(e) { /* silent */ }
 }
 

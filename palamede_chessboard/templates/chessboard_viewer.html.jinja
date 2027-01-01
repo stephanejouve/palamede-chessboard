@@ -38,6 +38,12 @@
       <button type="button" id="logout-btn" class="logout-btn" hidden>Se déconnecter</button>
       <button type="button" id="signup-btn" class="logout-btn" hidden>S'inscrire</button>
       <button type="button" id="drawer-btn" class="drawer-btn" aria-controls="admin-drawer" aria-expanded="false">⚙ Gérer / Importer</button>
+      <span class="hw-pill sync-disconnected" id="hw-status" data-source="mouse" data-sync="disconnected" role="status" aria-live="polite" title="Mode souris / clavier actif. Aucun échiquier connecté (Tablier Chessnut ou Chessconnect).">
+        <span class="hw-icon" id="hw-icon" aria-hidden="true">🖱</span>
+        <span class="hw-dot" id="hw-dot" aria-hidden="true"></span>
+        <span class="hw-label" id="hw-label">Souris</span>
+        <span class="hw-sync" id="hw-sync">Mode souris</span>
+      </span>
     </div>
     <div class="opening-trail" id="opening-trail" hidden></div>
     <div id="hdr-meta" style="font-family: ui-monospace, monospace; font-size: 12px; color: var(--text-muted);">—</div>
@@ -71,7 +77,7 @@
         <span id="copy-note" class="copy-note" role="status"></span>
       </div>
       <div class="status">
-        <span class="live"><span class="pulse" id="pulse"></span><span id="liveStatus">Connexion…</span></span>
+        <span class="live live-stream"><span class="pulse off" id="pulse"></span><span id="liveStatus">Aucune partie suivie</span></span>
         <span id="trait"></span>
       </div>
     </div>

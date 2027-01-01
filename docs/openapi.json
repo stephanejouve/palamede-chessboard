@@ -5512,6 +5512,128 @@
         },
         "description": "Corps `{fens}` : les positions de la ligne montrée, dans l'ordre (401 au plus, FEN de 120 caractères au plus). Réponse `openings` : pour chacune, le code ECO et le nom de la ligne jusqu'à elle, c'est-à-dire de la dernière position que la table d'ouvertures Lichess (CC0) connaît ; `null` tant qu'aucune. Le fil d'Ariane permanent du viewer (#147). Public : rien n'est rangé ni lu d'une partie. FEN illisible : 422."
       }
+    },
+    "/api/hardware/status": {
+      "get": {
+        "tags": [
+          "Tablier"
+        ],
+        "summary": "Lire l'état matériel courant",
+        "operationId": "get_hardware_status_api_hardware_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HardwareStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, révoqué ou inconnu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registre, données ou moteur indisponibles côté serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Retourne l'état matériel actif du joueur du jeton (`chessnut`, `chessconnect` ou `mouse` par défaut après expiration du TTL de 15 s).",
+        "security": [
+          {
+            "jetonJoueur": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Tablier"
+        ],
+        "summary": "Remonter l'état matériel du plateau",
+        "operationId": "post_hardware_status_api_hardware_status_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HardwareStatusPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HardwareStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, révoqué ou inconnu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Jeton valide, mais pas autorisé pour cette action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registre, données ou moteur indisponibles côté serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Permet à l'app Tablier (Chessnut) ou au navigateur de remonter l'état de connexion et de synchronisation (`synced`, `desynced`, `disconnected`) avec la FEN observée. Stocké en mémoire par joueur avec expiration automatique (TTL 15 s). Zéro PII.",
+        "security": [
+          {
+            "jetonJoueur": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -5520,7 +5642,7 @@
         "properties": {
           "ply": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": 0.0,
             "title": "Ply"
           },
           "shapes": {
@@ -5695,6 +5817,48 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HardwareStatusPayload": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "chessnut",
+              "chessconnect",
+              "mouse"
+            ],
+            "title": "Source"
+          },
+          "sync": {
+            "type": "string",
+            "enum": [
+              "synced",
+              "desynced",
+              "disconnected"
+            ],
+            "title": "Sync"
+          },
+          "fen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fen"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "sync"
+        ],
+        "title": "HardwareStatusPayload",
+        "description": "Body of ``POST /api/hardware/status`` ; extra fields are refused (422)."
       },
       "ImportPayload": {
         "properties": {
@@ -5874,8 +6038,8 @@
           },
           "max_ply": {
             "type": "integer",
-            "maximum": 200,
-            "minimum": 1,
+            "maximum": 200.0,
+            "minimum": 1.0,
             "title": "Max Ply",
             "default": 30
           }
@@ -8214,6 +8378,51 @@
         "required": [
           "openings"
         ]
+      },
+      "HardwareStatus": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "chessnut",
+              "chessconnect",
+              "mouse"
+            ]
+          },
+          "sync": {
+            "type": "string",
+            "enum": [
+              "synced",
+              "desynced",
+              "disconnected"
+            ]
+          },
+          "fen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "ttl_seconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source",
+          "sync",
+          "fen",
+          "active",
+          "ttl_seconds"
+        ],
+        "description": "État matériel unifié du joueur du jeton, sans PII (#147 étape 5)."
       },
       "ImportedGame": {
         "type": "object",

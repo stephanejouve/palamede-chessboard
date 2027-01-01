@@ -106,6 +106,7 @@ function upd() {
   if (REP_READ) renderRead();  // the band follows the position shown (#407)
   renderOpeningTrail();  // ECO · opening › variation, above the comments (#147)
   renderCopyLine();  // « Copier la ligne » once there is a move, gone on an empty board
+  if (typeof refreshHardwareState === 'function') refreshHardwareState();
 }
 
 // Initial piece counts per side (standard chess start) — fallback only :
