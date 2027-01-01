@@ -102,6 +102,10 @@ ROUTES_WITHOUT_TOOL: dict[tuple[str, str], str] = {
         "Fil d'Ariane de la page (#147) ; un agent lit le nom de l'ouverture dans "
         "chess_explain_repertoire_position ou le PGN."
     ),
+    ("get", "/api/bots"): (
+        "#93, #320 : les bots d'entraînement Maia ne jouent que contre un humain depuis le "
+        "viewer ou le Tablier ; aucun outil MCP ne les expose."
+    ),
     ("get", "/api/games/{game_id}/stream"): (
         "Server-Sent Events ; le MCP est en requête-réponse, un agent relit chess_view_state."
     ),

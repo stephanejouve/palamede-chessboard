@@ -92,6 +92,14 @@
         <div class="moves" id="moves"></div>
         <div class="commentary" id="commentary"><h3>Commentaires</h3><div class="empty">Aucun commentaire pour ce coup.</div></div>
         <div class="captures" id="captures"><h3>Matériel capturé</h3><div class="empty">Position initiale — rien capturé.</div></div>
+        <div class="study-actions" id="study-actions" hidden>
+          <button type="button" id="study-review-here">🎯 Réviser depuis ici</button>
+          <span class="study-maia">
+            <select id="study-maia-bot" title="Niveau du bot Maia" hidden></select>
+            <button type="button" id="study-play-maia">🤖 Jouer vs Maia</button>
+          </span>
+          <div class="study-action-note" id="study-action-note" role="status"></div>
+        </div>
       </section>
       <section class="tab-panel" role="tabpanel" data-panel="review" hidden>
         <details class="imports" id="repertoire" hidden><summary>Mon répertoire</summary>

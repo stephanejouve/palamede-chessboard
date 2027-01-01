@@ -62,7 +62,8 @@ from palamede_chessboard.viewer.models import (
     _games_dir,
     _not_found_detail,
 )
-from palamede_chessboard.viewer.new_game import NewGamePayload, create_from_viewer
+from palamede_chessboard.viewer.new_game import NewGamePayload, create_from_viewer, list_maia_bots
+from palamede_chessboard.viewer.routers.players import player_of_token
 
 log = logging.getLogger(__name__)
 
@@ -145,7 +146,22 @@ def build_games_router() -> APIRouter:
     def game_synced(game_id: str, payload: SyncedPayload, request: Request) -> dict:
         return synced_of_token(game_id, payload, request)
 
+    _add_bots_route(router)
     return router
+
+
+def _add_bots_route(router: APIRouter) -> None:
+    @router.get("/api/bots")
+    def bots_list(request: Request, response: Response) -> dict:
+        """Enabled ``bot-maia-*`` accounts available for unrated training games (#320)."""
+        player_of_token(request)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            bots = list_maia_bots(_games_dir())
+        except registry.RegistryError as exc:
+            log.warning("GET /api/bots : registry unreadable (%s)", exc)
+            raise HTTPException(503, "Registre des joueurs illisible") from exc
+        return {"bots": bots}
 
 
 def _add_draw_routes(router: APIRouter) -> None:

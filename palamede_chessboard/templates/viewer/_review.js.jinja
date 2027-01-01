@@ -47,8 +47,10 @@ function reviewNotesHtml(notes) {
 function reviewNote(move) { return move && move.comment ? [{ san: move.san, comment: move.comment }] : []; }
 
 function reviewHtml(r) {
+  const from = r.startPrefix && r.startPrefix.length
+    ? ' · depuis ' + escapeHtml(plyLabel(r.startPrefix.length)) : '';
   const head = '<span class="drill-title">Révision · ' + SIDE_NAMES[r.color]
-    + (r.chapter ? ' · ' + escapeHtml(r.chapter) : '') + ' · justes ' + r.right
+    + (r.chapter ? ' · ' + escapeHtml(r.chapter) : '') + from + ' · justes ' + r.right
     + ' · ratés ' + r.wrong + '</span>';
   const said = r.note ? '<span class="drill-note' + (r.error ? ' err' : '') + '">' + escapeHtml(r.note) + '</span>' : '';
   const ask = !r.done && reviewPlayable() ? '<span class="drill-note">À vous : le coup des ' + SIDE_NAMES[r.color] + '.</span>' : '';
@@ -140,7 +142,9 @@ async function reviewShowMiss(r, judged, settle, missed) {
   draw(); list(); upd(); renderReview();
 }
 
-// The board leaves the game shown : a review plays from the start position.
+// The board leaves the game shown : a review plays from the start position,
+// or from PENDING_REVIEW_PREFIX (the moves leading to a study node, #407 PR 4).
+let PENDING_REVIEW_PREFIX = [];
 function startReview(color, chapter = null) {
   showTab('review');
   leaveRead();  // the reading mode gives way (#407)
@@ -150,8 +154,10 @@ function startReview(color, chapter = null) {
   clocksBox.style.display = 'none';
   startEventStream();  // closes the previous one, opens none (no game)
   refreshExerciseBand('');
-  REVIEW = { color, chapter, opening: null, chapters: [], notes: [], right: 0, wrong: 0, note: '', error: false, busy: false, done: false, retrying: false, run: ++EXERCISE_RUN };
-  POS = [{ fen: START_FEN }]; idx = 0; lastResult = '*'; userPinned = false;
+  const prefix = Array.isArray(PENDING_REVIEW_PREFIX) ? PENDING_REVIEW_PREFIX.slice() : [];
+  PENDING_REVIEW_PREFIX = [];
+  REVIEW = { color, chapter, opening: null, chapters: [], notes: [], right: 0, wrong: 0, note: '', error: false, busy: false, done: false, retrying: false, startPrefix: prefix, run: ++EXERCISE_RUN };
+  POS = [{ fen: START_FEN }].concat(prefix); idx = POS.length - 1; lastResult = '*'; userPinned = false;
   ORIENT = color; applyOrientation(); updateUrl();
   document.getElementById('hdr-meta').textContent = 'Révision du répertoire · ' + SIDE_NAMES[color];
   document.getElementById('engine').innerHTML = REP_ENGINE;
@@ -181,6 +187,8 @@ function reviewDrop(uci) {
 reviewBand.addEventListener('click', ev => {
   const button = ev.target.closest('[data-review]');
   if (!button || !REVIEW) return;
-  if (button.dataset.review === 'again') startReview(REVIEW.color, REVIEW.chapter);
-  else { leaveReview(); closeImport(); }
+  if (button.dataset.review === 'again') {
+    PENDING_REVIEW_PREFIX = REVIEW.startPrefix || [];
+    startReview(REVIEW.color, REVIEW.chapter);
+  } else { leaveReview(); closeImport(); }
 });

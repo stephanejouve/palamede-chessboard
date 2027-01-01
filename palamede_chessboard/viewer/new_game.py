@@ -42,10 +42,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
+import chess
 from fastapi import HTTPException, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
-from palamede_chessboard import _atomic
+from palamede_chessboard import _atomic, openings
 from palamede_chessboard.chessboard_clock import init_and_save_clock
 from palamede_chessboard.chessboard_state import (
     GameAlreadyExistsError,
@@ -75,6 +76,10 @@ MAX_OPEN_PER_CREATOR = 5
 ID_PREFIX = "tablier"
 #: Accounts of the automatic opponents (Maia, #93) : opened by a human only.
 BOT_PREFIX = "bot-"
+#: Maia bot accounts exposed to the viewer's training button (#320).
+MAIA_BOT_ID = re.compile(r"bot-maia-(\d{4})")
+#: Bounds of a FEN passed to ``POST /api/games`` (a valid chess FEN is < 100 chars).
+MAX_FEN_LEN = 128
 #: Lock taken around the count and the creation (``<games dir>/.tablier-create.lock``).
 LOCK_NAME = ".tablier-create"
 
@@ -110,6 +115,48 @@ class NewGamePayload(BaseModel):
     color: Literal["white", "black", "random"] = "random"
     rated: object = False
     time_control: TimeControlPayload | None = None
+    #: Optional starting position (FEN) to practice an opening or study node (#320, #407).
+    starting_fen: str | None = Field(default=None, max_length=MAX_FEN_LEN)
+
+
+def _starting_board(raw: str | None) -> chess.Board | None:
+    """Validated starting board from ``raw`` FEN, or ``None`` for the standard start."""
+    if raw is None:
+        return None
+    fen = raw.strip()
+    if not fen:
+        return None
+    try:
+        board = chess.Board(fen)
+    except ValueError as exc:
+        raise HTTPException(422, "FEN invalide : position illisible") from exc
+    if not board.is_valid():
+        raise HTTPException(422, "FEN invalide : position non légale")
+    if board.is_game_over():
+        raise HTTPException(422, "FEN invalide : la partie est déjà terminée")
+    return board
+
+
+def list_maia_bots(games_dir: Path) -> list[dict]:
+    """Enabled ``bot-maia-<elo>`` agent accounts from the registry, sorted by Elo (#320).
+
+    Never returns human accounts, non-Maia agents, nor token information.
+    """
+    bots: list[dict] = []
+    for player_id, entry in registry.load(games_dir)["players"].items():
+        if entry.get("kind") != "agent" or entry.get("disabled"):
+            continue
+        match = MAIA_BOT_ID.fullmatch(player_id)
+        if match is None:
+            continue
+        bots.append(
+            {
+                "player_id": player_id,
+                "display_name": entry.get("display_name") or player_id,
+                "elo": int(match.group(1)),
+            }
+        )
+    return sorted(bots, key=lambda b: (b["elo"], b["player_id"]))
 
 
 def _creator(request: Request, games_dir: Path) -> str:
@@ -171,7 +218,14 @@ def _new_game_id(creator: str) -> str:
 
 
 def _create_game(
-    creator: str, white: str, black: str, tc: TimeControl, games_dir: Path
+    creator: str,
+    white: str,
+    black: str,
+    tc: TimeControl,
+    games_dir: Path,
+    *,
+    starting_fen: str | None = None,
+    opening: dict | None = None,
 ) -> GameState:
     """A new unrated game under a fresh id ; 503 if none is free."""
     for _ in range(_ID_ATTEMPTS):
@@ -182,9 +236,11 @@ def _create_game(
             black=black,
             time_control=tc,
             rated=False,
+            opening=opening["name"] if opening else None,
+            eco=opening["eco"] if opening else None,
         )
         try:
-            return GameState.create(metadata, games_dir=games_dir)
+            return GameState.create(metadata, games_dir=games_dir, starting_fen=starting_fen)
         except GameAlreadyExistsError:
             continue
     raise HTTPException(503, "Aucun identifiant de partie libre, réessayez")
@@ -201,6 +257,13 @@ def create_from_viewer(payload: NewGamePayload, request: Request, games_dir: Pat
         )
     tc = _time_control(payload.time_control)
     opponent = _opponent(payload.opponent, creator, games_dir)
+    starting_board = _starting_board(payload.starting_fen)
+    starting_fen: str | None = None
+    opening: dict | None = None
+    if starting_board is not None:
+        normalized = starting_board.fen()
+        starting_fen = normalized if normalized != chess.STARTING_FEN else None
+        opening = openings.named(starting_board.epd())
 
     color = payload.color
     if color == "random":
@@ -212,7 +275,15 @@ def create_from_viewer(payload: NewGamePayload, request: Request, games_dir: Pat
     # (review Leader #126). A file lock, so it holds across workers too.
     with _atomic.locked(games_dir / LOCK_NAME):
         _check_open_games(creator, games_dir)
-        state = _create_game(creator, white, black, tc, games_dir)
+        state = _create_game(
+            creator,
+            white,
+            black,
+            tc,
+            games_dir,
+            starting_fen=starting_fen,
+            opening=opening,
+        )
 
     clock = init_and_save_clock(state.metadata.game_id, tc, games_dir=games_dir)
     log.info("viewer : %s created %s (%s vs %s)", creator, state.metadata.game_id, white, black)
