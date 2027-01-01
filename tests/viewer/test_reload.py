@@ -54,7 +54,13 @@ def test_the_mode_is_opened_again_once_the_session_is_known() -> None:
     assert "await loadRepertoire();" in body and "startReview(m.review, m.chapter);" in body
     assert "await startRead(m.read);" in body
     assert "const path = readValidPath(m.path);" in body
+    # Once only : the pending mode is dropped before the first await, so a
+    # second palamede-session during the restoring finds nothing to do (review
+    # Admin #427 : checkSession dispatches it again at each change).
+    assert "URL_MODE_PENDING = null;" in body
+    assert body.index("URL_MODE_PENDING = null;") < body.index("await")
     handler = RELOAD[RELOAD.index("document.addEventListener('palamede-session'") :]
+    assert handler.index("if (!URL_MODE_PENDING) return;") < handler.index("restoreMode();")
     assert "if (signedIn()) { restoreMode(); return; }" in handler
     # Nobody signed in : the repertoire is a player's, the mode is dropped.
     assert (
