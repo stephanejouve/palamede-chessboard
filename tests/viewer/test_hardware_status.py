@@ -11,6 +11,9 @@ Covers :
 
 from __future__ import annotations
 
+import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import chess
@@ -190,7 +193,10 @@ def test_hardware_js_state_logic_and_hooks() -> None:
     assert "clock && Array.isArray(clock.board_sides) && clock.board_sides.length > 0" in compute
     assert "resolveReportedSync" in compute
     assert "resolveClockSync" in compute
-    assert "fenPlacementEqual" in _body(hw, "resolveReportedSync")
+    resolve = _body(hw, "resolveReportedSync")
+    assert "fenPlacementEqual" in resolve
+    assert "if (match === false) return 'desynced';" in resolve
+    assert "if (match === true) return 'synced';" in resolve
     assert "clock.held" in _body(hw, "resolveClockSync")
     assert "clock.stale_sides" in _body(hw, "resolveClockSync")
 
@@ -213,3 +219,47 @@ def test_hardware_js_state_logic_and_hooks() -> None:
     assert ".hw-pill.sync-desynced" in css
     assert ".hw-pill { margin-left: 0; flex-wrap: wrap; }" in css
     assert ".controls #flip-btn" in css
+
+
+def test_compute_hardware_state_in_node() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node binary not available")
+
+    script = (
+        "const document = { addEventListener() {}, getElementById() { return null; } };\n"
+        "const POS = [];\n"
+        "const CLOCK = null;\n"
+        "const idx = 0;\n"
+        "function gameId() { return ''; }\n"
+        "function signedIn() { return false; }\n" + _js("_hardware.js.jinja") + "\n"
+        f"const expected = {json.dumps(AFTER_E4)};\n"
+        f"const different = {json.dumps(chess.STARTING_FEN)};\n"
+        f"const samePlacement = {json.dumps(AFTER_E4_PLACEMENT)};\n"
+        "const out = {\n"
+        "  desynced: computeHardwareState({ connected: true, fen: different }, null, null, expected),\n"
+        "  synced: computeHardwareState({ connected: true, fen: samePlacement }, null, null, expected),\n"
+        "  syncedFull: computeHardwareState({ connected: true, fen: expected }, null, null, expected),\n"
+        "  chessnutDesynced: computeHardwareState(\n"
+        "    { connected: false, fen: null },\n"
+        "    { active: true, source: 'chessnut', sync: 'synced', fen: different },\n"
+        "    null,\n"
+        "    expected\n"
+        "  ),\n"
+        "  mouse: computeHardwareState({ connected: false, fen: null }, null, null, expected),\n"
+        "};\n"
+        "process.stdout.write(JSON.stringify(out));\n"
+    )
+    proc = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
+    result = json.loads(proc.stdout)
+
+    assert result["desynced"]["source"] == "chessconnect"
+    assert result["desynced"]["sync"] == "desynced"
+    assert result["synced"]["source"] == "chessconnect"
+    assert result["synced"]["sync"] == "synced"
+    assert result["syncedFull"]["source"] == "chessconnect"
+    assert result["syncedFull"]["sync"] == "synced"
+    assert result["chessnutDesynced"]["source"] == "chessnut"
+    assert result["chessnutDesynced"]["sync"] == "desynced"
+    assert result["mouse"]["source"] == "mouse"
+    assert result["mouse"]["sync"] == "disconnected"
