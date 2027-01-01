@@ -128,6 +128,12 @@ async def test_seat_parity(
     assert http_ok.status_code == 200
     assert mcp_ok == {"status": "ok", **http_ok.json()}
 
+    http_ok_black = client.get("/api/games/parity-seat/seat", headers=_auth(tokens["bob"]))
+    mcp_ok_black = await call_mcp("chess_seat", {"game_id": "parity-seat"}, tokens["bob"])
+    assert http_ok_black.status_code == 200
+    assert mcp_ok_black == {"status": "ok", **http_ok_black.json()}
+    assert http_ok_black.json() != http_ok.json()
+
     http_out = client.get("/api/games/parity-seat/seat", headers=_auth(tokens["carol"]))
     mcp_out = await call_mcp("chess_seat", {"game_id": "parity-seat"}, tokens["carol"])
     assert http_out.status_code == 403
