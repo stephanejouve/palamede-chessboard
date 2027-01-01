@@ -51,7 +51,7 @@ from palamede_chessboard.chessboard_state import (
 )
 from palamede_chessboard.clock_moves import game_lock
 from palamede_chessboard.coach import CALLER
-from palamede_chessboard.coach.store import read_exercises, update_exercise
+from palamede_chessboard.coach.store import read_exercises, read_report, update_exercise
 from palamede_chessboard.paths import EXERCISE_PREFIX, _commentary_path, _pgn_path
 from palamede_chessboard.players import registry
 
@@ -65,6 +65,9 @@ ABANDONED_NOTE = "exercice abandonné"
 NOT_THE_MOVE = "Ce n'est pas le coup"
 FASTER_MATE = "Il y a plus rapide : un mat en moins de coups"
 POSITION_IN_PLAY = "Exercice indisponible : une partie en cours passe par cette position"
+STORE_UNREADABLE = "Exercices illisibles : rien n'est changé"
+REPORT_FORBIDDEN = "Rapport réservé aux joueurs et à l'arbitre de la partie"
+REPORT_NOT_FOUND = "Pas encore de rapport pour cette partie"
 #: How a refused exercise appears in the engine log.
 LOG_TOOL = "coach_exercise"
 #: Tools that change a game : refused on ``exo.*`` by the MCP (Admin, #95).
@@ -342,3 +345,26 @@ def answer(games_dir: Path, player_id: str, exercise_id: str, squares: list[str]
         exercise = _attempt(exercise_id, games_dir, player_id, entry, ok=True)
         _finish(state, _player_side(state, player_id), SOLVED_NOTE)
     return public_view(exercise)
+
+
+def _ids(*names: str | None) -> set[str]:
+    """Normalised ids of ``names`` ; a name no account carries gives none."""
+    found = set()
+    for name in names:
+        try:
+            found.add(registry.player_id_of(name))
+        except registry.RegistryError:
+            continue
+    return found
+
+
+def report_for_player(games_dir: Path, player_id: str, game_id: str) -> dict:
+    """The report of ``game_id`` if ``player_id`` plays in it or arbitrates it."""
+    state = GameState.load(game_id, games_dir=games_dir)
+    meta = state.metadata
+    if player_id not in _ids(meta.white, meta.black, meta.arbiter):
+        raise ExerciseError(403, REPORT_FORBIDDEN)
+    found = read_report(games_dir, game_id)
+    if found is None:
+        raise ExerciseError(404, REPORT_NOT_FOUND)
+    return found

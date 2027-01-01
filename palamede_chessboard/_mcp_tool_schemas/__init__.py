@@ -15,6 +15,7 @@ from mcp.types import Tool
 from palamede_chessboard._mcp_tool_schemas import (
     _analysis,
     _annotations,
+    _coach,
     _games,
     _moves,
     _players,
@@ -28,4 +29,5 @@ TOOL_SCHEMAS: list[Tool] = [
     *_players.SCHEMAS,
     *_annotations.SCHEMAS,
     *_repertoire.SCHEMAS,
+    *_coach.SCHEMAS,
 ]
