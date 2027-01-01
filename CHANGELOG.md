@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.47.1](https://github.com/stephanejouve/palamede-chessboard/compare/v0.47.0...v0.47.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **viewer:** retours du smoke 0.47.0 — onglet Étude en révision, en-tête, voyant ([#425](https://github.com/stephanejouve/palamede-chessboard/issues/425)) ([9aa9585](https://github.com/stephanejouve/palamede-chessboard/commit/9aa9585c310ada43a39e270d55c9b6365f305338))
+
 ## [0.47.0](https://github.com/stephanejouve/palamede-chessboard/compare/v0.46.0...v0.47.0) (2026-12-28)
 
 
