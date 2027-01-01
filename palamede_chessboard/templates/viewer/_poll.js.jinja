@@ -17,7 +17,8 @@ function updateUrl() {
 }
 
 function resetAndPoll() {
-  POS = []; idx = 0; COMMENTS = []; ANNOTATIONS = {}; CLOCK = null;
+  POS = []; idx = 0; lastResult = '*'; userPinned = false;
+  COMMENTS = []; ANNOTATIONS = {}; CLOCK = null;
   // chessground: reset to empty position if the ground is up.
   if (window.__cgSetFen) window.__cgSetFen(null, null, false);
   pollPositions(); pollClock(); pollEngine(); pollComments();
