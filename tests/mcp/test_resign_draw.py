@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from palamede_chessboard import refusals
 from palamede_chessboard.mcp_chessboard_server import call_tool
 from tests.mcp.conftest import _decode
 
@@ -52,6 +53,7 @@ async def test_resign_twice_returns_invalid_state(games_dir: Path) -> None:
     body = _decode(await call_tool("chess_resign", {"game_id": "res2x", "by": "black"}))
     assert body["status"] == "error"
     assert body["code"] == "INVALID_STATE"
+    assert body["reason"] == refusals.END_GAME_OVER
 
 
 @pytest.mark.asyncio
@@ -63,6 +65,8 @@ async def test_resign_unresolvable_by(games_dir: Path) -> None:
     body = _decode(await call_tool("chess_resign", {"game_id": "resbad", "by": "phantom"}))
     assert body["status"] == "error"
     assert body["code"] == "CHESSBOARD_ERROR"
+    assert body["reason"] == refusals.END_UNKNOWN_SIDE
+    assert "Cannot resolve" not in body["reason"]
 
 
 @pytest.mark.asyncio

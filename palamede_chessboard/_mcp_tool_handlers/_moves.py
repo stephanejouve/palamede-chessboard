@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from palamede_chessboard import refusals
 from palamede_chessboard._mcp_shared import (
     REQUEST_HEADERS,
 )
 from palamede_chessboard.chessboard_state import (
+    ChessboardError,
     GameState,
+    InvalidGameStateError,
+    StalePlyError,
     get_commentary,
     post_commentary,
 )
@@ -23,9 +27,24 @@ from palamede_chessboard.clock_moves import (
 )
 
 
+def _validated_end_by(state: GameState, by: str) -> str:
+    """Validate ``by`` in French on a live game; let ``GameState`` refuse a finished one (#332)."""
+    if state.metadata.result != "*" or state.board.is_game_over():
+        return by
+    try:
+        return state.metadata.resolve_side(by)
+    except ChessboardError as exc:
+        raise ChessboardError(refusals.END_UNKNOWN_SIDE) from exc
+
+
 async def _handle_chess_play_move(arguments: dict, games_dir: Path) -> dict:
     with game_lock(arguments["game_id"], games_dir):
         state = GameState.load(arguments["game_id"], games_dir=games_dir)
+        expected_ply = arguments.get("expected_ply")
+        if expected_ply is not None and expected_ply != state.board.ply():
+            raise StalePlyError(current_ply=state.board.ply(), expected_ply=expected_ply)
+        if state.metadata.result != "*" or state.board.is_game_over():
+            raise InvalidGameStateError(refusals.GAME_OVER)
         # The mover is whoever was *to move* before play_move pushed
         # the SAN — capture it before the board flips.
         mover = "white" if state.board.turn else "black"
@@ -33,7 +52,7 @@ async def _handle_chess_play_move(arguments: dict, games_dir: Path) -> dict:
         move_result = state.play_move(
             arguments["move_san"],
             by=arguments.get("by"),
-            expected_ply=arguments.get("expected_ply"),
+            expected_ply=expected_ply,
         )
         clock = clock_after_move(state, mover, games_dir)
     return {
@@ -49,28 +68,28 @@ async def _handle_chess_resign(arguments: dict, games_dir: Path) -> dict:
     # cross the resignation (#289).
     with game_lock(arguments["game_id"], games_dir):
         state = GameState.load(arguments["game_id"], games_dir=games_dir)
-        result = state.resign(by=arguments["by"])
+        result = state.resign(by=_validated_end_by(state, arguments["by"]))
         stop_clock_locked(arguments["game_id"], games_dir)  # no move ends it (#287)
     return {"status": "ok", "resign": result, "state": state.to_state_dict()}
 
 
 async def _handle_chess_offer_draw(arguments: dict, games_dir: Path) -> dict:
     state = GameState.load(arguments["game_id"], games_dir=games_dir)
-    result = state.offer_draw(by=arguments["by"])
+    result = state.offer_draw(by=_validated_end_by(state, arguments["by"]))
     return {"status": "ok", "offer": result, "state": state.to_state_dict()}
 
 
 async def _handle_chess_agree_draw(arguments: dict, games_dir: Path) -> dict:
     with game_lock(arguments["game_id"], games_dir):
         state = GameState.load(arguments["game_id"], games_dir=games_dir)
-        result = state.agree_draw(by=arguments["by"])
+        result = state.agree_draw(by=_validated_end_by(state, arguments["by"]))
         stop_clock_locked(arguments["game_id"], games_dir)  # an agreed draw ends it too (#287)
     return {"status": "ok", "agree": result, "state": state.to_state_dict()}
 
 
 async def _handle_chess_decline_draw(arguments: dict, games_dir: Path) -> dict:
     state = GameState.load(arguments["game_id"], games_dir=games_dir)
-    result = state.decline_draw(by=arguments["by"])
+    result = state.decline_draw(by=_validated_end_by(state, arguments["by"]))
     return {"status": "ok", "decline": result, "state": state.to_state_dict()}
 
 

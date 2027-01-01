@@ -362,3 +362,97 @@ async def test_a_game_without_clock_says_so_in_french_on_both_media(
     body = await _mcp("chess_clock_start")
     assert body["code"] == "NO_CLOCK"
     assert body["reason"] == r.json()["detail"] == "Cette partie n'a pas de pendule"
+
+
+# --- #332 residual parity : clocked game-over, blank SAN, unknown side --------------------------
+
+
+@pytest.mark.asyncio
+async def test_move_on_clocked_game_over_before_clock_start_matches_http(
+    client: TestClient, tokens: dict, games_dir: Path
+) -> None:
+    """S12 case 7 : a clocked game ended before the clock starts still returns GAME_OVER."""
+    from palamede_chessboard.chessboard_clock import init_and_save_clock
+
+    tc = TimeControl(format="5+3")
+    state = GameState.create(
+        GameMetadata(game_id=GAME, white="stephane", black="bot-maia-1100", time_control=tc),
+        games_dir=games_dir,
+    )
+    init_and_save_clock(GAME, tc, games_dir=games_dir)
+    state.resign(by="white")
+
+    by_http_uci = _http(client, tokens["stephane"], "move", uci="e2e4")
+    by_http_san = _http(client, tokens["stephane"], "move", san="e4")
+    by_mcp = await _mcp("chess_play_move", move_san="e4")
+
+    assert (by_http_uci.status_code, by_http_uci.json()["detail"]) == (409, refusals.GAME_OVER)
+    assert (by_http_san.status_code, by_http_san.json()["detail"]) == (409, refusals.GAME_OVER)
+    assert (by_mcp["status"], by_mcp["code"], by_mcp["reason"]) == (
+        "error",
+        "INVALID_STATE",
+        refusals.GAME_OVER,
+    )
+
+
+@pytest.mark.asyncio
+async def test_stale_ply_keeps_priority_over_game_over_and_unstarted_clock(
+    games_dir: Path,
+) -> None:
+    """expected_ply guard fires before GAME_OVER and CLOCK_NOT_STARTED."""
+    from palamede_chessboard.chessboard_clock import init_and_save_clock
+
+    tc = TimeControl(format="5+3")
+    state = GameState.create(
+        GameMetadata(game_id=GAME, white="stephane", black="bot-maia-1100", time_control=tc),
+        games_dir=games_dir,
+    )
+    init_and_save_clock(GAME, tc, games_dir=games_dir)
+
+    stale_live = await _mcp("chess_play_move", move_san="e4", expected_ply=2)
+    assert (stale_live["status"], stale_live["code"]) == ("error", "STALE_PLY")
+    assert (stale_live["current_ply"], stale_live["expected_ply"]) == (0, 2)
+
+    state.resign(by="white")
+    stale_over = await _mcp("chess_play_move", move_san="e4", expected_ply=2)
+    assert (stale_over["status"], stale_over["code"]) == ("error", "STALE_PLY")
+    assert (stale_over["current_ply"], stale_over["expected_ply"]) == (0, 2)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("blank", ["", "   "])
+async def test_blank_san_returns_no_move_refusal(games_dir: Path, blank: str) -> None:
+    """S12 case 6 : an empty or whitespace-only SAN never renders a broken sentence."""
+    _game(games_dir)
+    assert refusals.not_possible(blank) == refusals.NO_MOVE
+    assert refusals.move_refused("illegal", blank) == refusals.NO_MOVE
+    body = await _mcp("chess_play_move", move_san=blank)
+    assert (body["status"], body["code"], body["reason"]) == (
+        "error",
+        "ILLEGAL_MOVE",
+        refusals.NO_MOVE,
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["resign", "offer_draw", "agree_draw", "decline_draw"])
+async def test_end_action_unknown_side_is_refused_in_french_after_game_over(
+    games_dir: Path, action: str
+) -> None:
+    """S12 case 8 : invalid ``by`` refuses in French (CHESSBOARD_ERROR) ; game over wins first."""
+    _game(games_dir)
+    live = await _mcp(f"chess_{action}", by="phantom")
+    assert (live["status"], live["code"], live["reason"]) == (
+        "error",
+        "CHESSBOARD_ERROR",
+        refusals.END_UNKNOWN_SIDE,
+    )
+    assert "Cannot resolve" not in live["reason"]
+
+    GameState.load(GAME, games_dir=games_dir).resign(by="white")
+    over = await _mcp(f"chess_{action}", by="phantom")
+    assert (over["status"], over["code"], over["reason"]) == (
+        "error",
+        "INVALID_STATE",
+        refusals.END_GAME_OVER,
+    )

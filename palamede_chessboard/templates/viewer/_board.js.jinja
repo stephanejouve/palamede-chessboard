@@ -14,10 +14,13 @@ boardEl.classList.add('cg-wrap');
 let cg = null;
 let cgLast = null;  // last [fen, turn, interactive] applied from the server state
 
+const MOVE_REFUSED_FALLBACK = 'Coup refusé par le serveur.';
+
 // The error stays visible until the next move attempt (#67 : a 401 banner
 // that vanished after 2.5 s could not be read).
 function showMoveError(msg) {
   if (!errorEl) return;
+  msg = typeof msg === 'string' && msg.trim() ? msg : MOVE_REFUSED_FALLBACK;
   errorEl.textContent = msg;
   errorEl.hidden = false;
 }
@@ -57,6 +60,7 @@ async function onUserDrop(from, to) {
   // The same verdict as a move from an eBoard (#396) : played and read
   // again, or refused in the server's words, in French (#322).
   const verdict = await window.playGameMove(uci);
+  if (window.gameId() !== gid) return;
   if (verdict.ok) return;
   restoreBoard();
   showMoveError(verdict.message);
@@ -104,6 +108,7 @@ window.__cgSetFen = function(fen, turn, interactive, lastMove) {
   if (!cg) return;
   if (!fen) {
     cgLast = null;
+    hideMoveError();
     cg.set({ fen: 'start', lastMove: undefined, movable: { color: undefined, free: false } });
     cg.setAutoShapes([]);  // no game shown : no arrow left over (#395)
     return;

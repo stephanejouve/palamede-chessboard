@@ -21,11 +21,13 @@ async function playGameMove(uci) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ uci }),
     });
+    if (gameId() !== gid) return { ok: false, message: 'Partie changée : coup ignoré.' };
     if (!r.ok) {
       // Illegal move (422), missing / invalid session (401), not this
       // player's turn or game (403), no move before the clock (#330).
       const body = await r.json().catch(() => ({}));
-      return { ok: false, message: typeof body.detail === 'string' ? body.detail : 'Coup refusé par le serveur.' };
+      const detail = typeof body.detail === 'string' ? body.detail : '';
+      return { ok: false, message: detail.trim() ? detail : 'Coup refusé par le serveur.' };
     }
   } catch (_) {
     return { ok: false, message: 'Serveur injoignable : coup non envoyé.' };
