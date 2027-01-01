@@ -4,6 +4,15 @@ function updateUrl() {
   if (IMPORT_ID) p.set('import', IMPORT_ID);
   if (viewerRole() !== 'spectator') p.set('viewer', viewerRole());
   if (ORIENT) p.set('orient', ORIENT);
+  // The mode shown (smoke 0.47.0) : a reload opens it again (_reload.js).
+  if (REVIEW) {
+    p.set('review', REVIEW.color);
+    if (REVIEW.chapter) p.set('chapter', REVIEW.chapter);
+  } else if (REP_READ) {
+    p.set('read', REP_READ.color);
+    const path = readPath();
+    if (path.length) p.set('path', path.join('.'));
+  }
   history.replaceState(null, '', '?' + p.toString());
 }
 
