@@ -31,7 +31,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from palamede_chessboard import _atomic
+from palamede_chessboard import _atomic, refusals
 from palamede_chessboard.chess_elo import normalize_identity
 from palamede_chessboard.players import registry
 
@@ -41,6 +41,16 @@ AUTH_MODE_ENV = "PALAMEDE_AUTH_MODE"
 OBSERVATIONS_FILENAME = "auth_observations.jsonl"
 #: Size past which the journal is rotated : one previous file kept (#65).
 MAX_JOURNAL_BYTES = 10 * 1024 * 1024
+
+#: Tools callable without a token even in strict mode (#268, decision m5r2).
+PUBLIC_TOOLS: frozenset[str] = frozenset({"chess_whoami"})
+
+#: MCP-only refusal texts; shared codes come from :func:`refusals.refusal_text`.
+_STRICT_REFUSALS: dict[str, str] = {
+    "NOT_ALLOWED": "Vous n'êtes ni joueur, ni arbitre, ni spectateur de cette partie",
+    "NOT_YOUR_ACCOUNT": "Vous ne pouvez modifier que les préférences de votre propre compte",
+    "BY_MISMATCH": "L'identité déclarée (by) ne correspond pas au jeton",
+}
 
 #: Tool → who may call it, per #34 §2. Tools not listed are reads :
 #: any authenticated caller.
@@ -57,6 +67,7 @@ RULES: dict[str, str] = {
     "chess_agree_draw": _PLAYERS,
     "chess_decline_draw": _PLAYERS,
     "chess_create_game": _CREATOR,
+    "chess_create_lesson": _CREATOR,
     "chess_post_commentary": _COMMENTER,
     "chess_set_board_annotations": _COMMENTER,  # a coach's shapes (#395) : like a comment
     "chess_clear_board_annotations": _COMMENTER,
@@ -66,10 +77,10 @@ RULES: dict[str, str] = {
 
 
 def auth_mode() -> str:
-    """``observe`` or ``off`` (default, and for any unknown value)."""
+    """``off`` (default, and for any unknown value), ``observe`` or ``strict``."""
     mode = os.environ.get(AUTH_MODE_ENV, "off").strip().lower()
-    if mode not in ("off", "observe"):
-        log.warning("%s=%r is not supported yet : treated as off", AUTH_MODE_ENV, mode)
+    if mode not in ("off", "observe", "strict"):
+        log.warning("%s=%r is not supported : treated as off", AUTH_MODE_ENV, mode)
         return "off"
     return mode
 
@@ -137,12 +148,23 @@ def _by_players(by: object, roles: dict | None) -> frozenset[str]:
     return frozenset({_norm(by)})
 
 
+def _creator_allowed(arguments: dict) -> set[str]:
+    allowed = {_norm(arguments.get(k)) for k in ("white", "black", "arbiter")}
+    for key in ("white_team", "black_team"):  # a relay member creates too (#280)
+        members = arguments.get(key)
+        if isinstance(members, list):
+            allowed |= {_norm(m) for m in members}
+    return allowed
+
+
 def evaluate(tool: str, arguments: dict, who: str | None, roles: dict | None) -> str | None:
     """Refusal code strict mode would return, or ``None`` if allowed.
 
     ``roles`` : see :func:`_game_roles` ; ``None`` when the call names no
     existing game (the handler then answers GAME_NOT_FOUND by itself).
     """
+    if tool in PUBLIC_TOOLS:
+        return None
     if who is None:
         return "UNAUTHENTICATED"
     rule = RULES.get(tool)
@@ -151,11 +173,7 @@ def evaluate(tool: str, arguments: dict, who: str | None, roles: dict | None) ->
     if rule == _OWN_ACCOUNT:
         return None if _norm(arguments.get("player")) == who else "NOT_YOUR_ACCOUNT"
     if rule == _CREATOR:
-        allowed = {_norm(arguments.get(k)) for k in ("white", "black", "arbiter")}
-        for key in ("white_team", "black_team"):  # a relay member creates too (#280)
-            members = arguments.get(key)
-            allowed |= {_norm(m) for m in members} if isinstance(members, list) else set()
-        return None if who in allowed else "NOT_A_PLAYER"
+        return None if who in _creator_allowed(arguments) else "NOT_A_PLAYER"
     if roles is None:
         return None
     if rule == _TURN:
@@ -168,6 +186,61 @@ def evaluate(tool: str, arguments: dict, who: str | None, roles: dict | None) ->
         return None if who in roles["players"] | {roles["arbiter"]} else "NOT_A_PLAYER"
     allowed = roles["players"] | {roles["arbiter"]} | roles["spectators"]
     return None if who in allowed else "NOT_ALLOWED"
+
+
+def _by_mismatch(who: str, arguments: dict, roles: dict | None) -> bool:
+    """True when ``by`` is provided and does not match the token's ``who`` (#268, m5r2)."""
+    by = arguments.get("by")
+    if by is None:
+        return False
+    if not isinstance(by, str):
+        return True
+    if not by.strip():
+        return False
+    if roles is None and by.strip().lower() in ("white", "black") and arguments.get("game_id"):
+        return False  # unknown game : let the handler answer GAME_NOT_FOUND
+    by_players = _by_players(by, roles)
+    return bool(by_players) and who not in by_players
+
+
+def _strict_refusal_text(code: str) -> str:
+    """French text of a strict-mode refusal : viewer's text for shared codes."""
+    return _STRICT_REFUSALS.get(code) or refusals.refusal_text(code)
+
+
+def enforce(
+    tool: str, arguments: dict, headers: Any, games_dir: Path, *, transport: str
+) -> dict | None:
+    """Strict mode of player authentication (#34 step 3, #268).
+
+    Returns an MCP error payload when the call must be refused, or ``None``
+    when it may proceed. Synchronous disk accesses : the MCP server runs it
+    in a thread. Never logs the token.
+    """
+    if auth_mode() != "strict" or tool in PUBLIC_TOOLS:
+        return None
+    who, auth = _identify(bearer_token(headers), games_dir)
+    if auth == "registry_error":
+        code: str | None = "REGISTRY_UNREADABLE"
+    elif who is None:
+        code = "UNAUTHENTICATED"
+    else:
+        need_roles = tool in RULES or bool(arguments.get("by") and arguments.get("game_id"))
+        roles = _game_roles(arguments.get("game_id"), games_dir) if need_roles else None
+        code = evaluate(tool, arguments, who, roles)
+        if code is None and _by_mismatch(who, arguments, roles):
+            code = "BY_MISMATCH"
+    if code is None:
+        return None
+    log.warning(
+        "mcp strict %s refused (%s) : %s (caller=%s, transport=%s)",
+        tool,
+        arguments.get("game_id"),
+        code,
+        who,
+        transport,
+    )
+    return {"status": "error", "code": code, "reason": _strict_refusal_text(code)}
 
 
 def _identify(token: str | None, games_dir: Path) -> tuple[str | None, str]:

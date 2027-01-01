@@ -62,12 +62,14 @@ def _roles(gdir: Path) -> dict | None:
         ("chess_post_commentary", {"game_id": "g"}, "inconnu", "NOT_ALLOWED"),
         ("chess_view_state", {"game_id": "g"}, "cd", None),  # lecture
         ("chess_view_state", {"game_id": "g"}, None, "UNAUTHENTICATED"),
+        ("chess_whoami", {}, None, None),  # public même sans jeton (#268, m5r2)
     ],
 )
 def test_game_rules(gdir: Path, tool: str, args: dict, who: str | None, expected) -> None:
     assert obs.evaluate(tool, args, who, _roles(gdir)) == expected
 
 
+@pytest.mark.parametrize("tool", ["chess_create_game", "chess_create_lesson"])
 @pytest.mark.parametrize(
     ("args", "who", "expected"),
     [
@@ -76,8 +78,8 @@ def test_game_rules(gdir: Path, tool: str, args: dict, who: str | None, expected
         ({"white": "a", "black": "b"}, "leader", "NOT_A_PLAYER"),
     ],
 )
-def test_create_game_rule(args: dict, who: str, expected) -> None:
-    assert obs.evaluate("chess_create_game", args, who, None) == expected
+def test_create_game_rule(tool: str, args: dict, who: str, expected) -> None:
+    assert obs.evaluate(tool, args, who, None) == expected
 
 
 def test_own_account_rule() -> None:
@@ -105,10 +107,22 @@ def test_bearer_parsing(value: str, expected) -> None:
 
 def test_mode_off_writes_nothing(gdir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(obs.AUTH_MODE_ENV, "off")
+    assert obs.auth_mode() == "off"
     assert obs.observe("chess_view_state", {"game_id": "g"}, {}, gdir, transport="http") is None
-    monkeypatch.setenv(obs.AUTH_MODE_ENV, "strict")  # pas encore pris en charge
+    monkeypatch.setenv(obs.AUTH_MODE_ENV, "strict")
+    assert obs.auth_mode() == "strict"
     assert obs.observe("chess_view_state", {"game_id": "g"}, {}, gdir, transport="http") is None
+    monkeypatch.setenv(obs.AUTH_MODE_ENV, "inconnu")
+    assert obs.auth_mode() == "off"
     assert _journal(gdir) == []
+
+
+def test_enforce_is_noop_outside_strict_mode(gdir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for mode in ("off", "observe"):
+        monkeypatch.setenv(obs.AUTH_MODE_ENV, mode)
+        assert (
+            obs.enforce("chess_play_move", {"game_id": "g"}, None, gdir, transport="stdio") is None
+        )
 
 
 def test_journal_entry_never_contains_the_token(gdir: Path) -> None:
