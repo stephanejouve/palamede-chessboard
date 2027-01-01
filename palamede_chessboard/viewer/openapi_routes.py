@@ -38,6 +38,7 @@ TAGS = ["parties", "cours", "Tablier", "coach", "joueurs", "analyse", "rendu", "
 
 TOKEN_ROUTES = {
     ("post", "/api/commentary"),
+    ("get", "/api/bots"),
     ("post", "/api/games"),
     ("post", "/api/lessons"),
     ("post", "/api/games/{game_id}/move"),
@@ -80,10 +81,17 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
         "dossier n'a pas changé (ETag).",
         "parties",
     ),
+    ("get", "/api/bots"): (
+        "Bots Maia disponibles",
+        "Liste des comptes `bot-maia-<elo>` actifs (type `agent`, non désactivés) pour les "
+        "parties d'entraînement non classées (#320). Aucun compte humain ni autre agent.",
+        "parties",
+    ),
     ("post", "/api/games"): (
         "Ouvrir une partie",
         "Partie non classée ouverte par le joueur du jeton, contre un agent ou un bot (`bot-*`, "
-        "pour un créateur humain seulement). 5 parties en cours au plus par créateur (429 au-delà).",
+        "pour un créateur humain seulement), optionnellement depuis une position `starting_fen` "
+        "(#320, #407). 5 parties en cours au plus par créateur (429 au-delà).",
         "parties",
     ),
     ("post", "/api/lessons"): (
@@ -231,6 +239,7 @@ DOCS: dict[tuple[str, str], tuple[str, str, str]] = {
 #: Success response schema of the JSON routes.
 OK_SCHEMAS = {
     ("get", "/api/games"): "GamesList",
+    ("get", "/api/bots"): "MaiaBots",
     ("post", "/api/games"): "CreatedGame",
     ("post", "/api/lessons"): "CreatedLesson",
     ("get", "/api/clock"): "ClockResponse",
@@ -295,6 +304,7 @@ EXTRA_ERRORS = {
 #: Token routes that never answer 403. Reads only : a write authenticated by
 #: the session cookie is refused (403) when it does not come from the page (#351).
 NO_403 = {
+    ("get", "/api/bots"),
     ("get", "/api/coach/exercises"),
     ("get", "/api/coach/progress"),
 }

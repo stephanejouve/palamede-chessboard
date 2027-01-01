@@ -32,6 +32,7 @@ MARKERS = {
     "_play.js": "async function playGameMove(uci)",
     "_chessconnect.js": "window.chessconnectAdapter = {",
     "_hardware.js": "function computeHardwareState(",
+    "_study_actions.js": "async function playMaiaFromStudy()",
     "_board.js": "import { Chessground }",
 }
 

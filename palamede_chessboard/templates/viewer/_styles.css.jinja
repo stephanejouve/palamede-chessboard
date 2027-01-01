@@ -317,6 +317,16 @@
   .captures .row .balance.plus { color: var(--ok); }
   .captures .row .balance.minus { color: var(--warning); }
   .captures .row .balance.even { color: var(--text-muted); }
+  .study-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; padding: 10px 12px; background: var(--surface-2); border-radius: 8px; }
+  .study-actions[hidden] { display: none; }
+  .study-actions button { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; font-size: 13px; }
+  .study-actions button:hover:not(:disabled) { background: var(--accent-bg); border-color: var(--accent); }
+  .study-actions button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .study-maia { display: inline-flex; gap: 6px; align-items: center; }
+  .study-maia select { padding: 5px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; }
+  .study-action-note { width: 100%; font-size: 12px; color: var(--text-muted); }
+  .study-action-note:empty { display: none; }
+  .study-action-note.err { color: var(--warning); }
   .engine { padding: 12px; background: var(--surface-2); border-radius: 8px; font-size: 13px; margin-top: 10px; }
   .engine .eval-bar { height: 18px; border-radius: 4px; background: linear-gradient(to right, var(--eval-black) 50%, var(--eval-white) 50%); position: relative; overflow: hidden; margin-bottom: 8px; }
   .engine .eval-bar .indicator { position: absolute; top: 0; left: 50%; width: 2px; height: 100%; background: var(--accent); transform: translateX(-1px); transition: left 0.3s; }

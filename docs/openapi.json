@@ -193,7 +193,7 @@
           "parties"
         ],
         "summary": "Ouvrir une partie",
-        "description": "Partie non classée ouverte par le joueur du jeton, contre un agent ou un bot (`bot-*`, pour un créateur humain seulement). 5 parties en cours au plus par créateur (429 au-delà).",
+        "description": "Partie non classée ouverte par le joueur du jeton, contre un agent ou un bot (`bot-*`, pour un créateur humain seulement), optionnellement depuis une position `starting_fen` (#320, #407). 5 parties en cours au plus par créateur (429 au-delà).",
         "operationId": "game_create_api_games_post",
         "requestBody": {
           "required": true,
@@ -1340,6 +1340,53 @@
           }
         },
         "description": "L'eBoard montre ce placement (`fen`). La pendule du joueur repart quand l'échiquier correspond à la position du serveur (#164).",
+        "security": [
+          {
+            "jetonJoueur": []
+          }
+        ]
+      }
+    },
+    "/api/bots": {
+      "get": {
+        "tags": [
+          "parties"
+        ],
+        "summary": "Bots Maia disponibles",
+        "description": "Liste des comptes `bot-maia-<elo>` actifs (type `agent`, non désactivés) pour les parties d'entraînement non classées (#320). Aucun compte humain ni autre agent.",
+        "operationId": "bots_list_api_bots_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaiaBots"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, révoqué ou inconnu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registre, données ou moteur indisponibles côté serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
         "security": [
           {
             "jetonJoueur": []
@@ -5985,6 +6032,18 @@
                 "type": "null"
               }
             ]
+          },
+          "starting_fen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starting Fen"
           }
         },
         "type": "object",
@@ -8378,6 +8437,37 @@
         "required": [
           "openings"
         ]
+      },
+      "MaiaBots": {
+        "type": "object",
+        "properties": {
+          "bots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "player_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "elo": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "player_id",
+                "display_name",
+                "elo"
+              ]
+            }
+          }
+        },
+        "required": [
+          "bots"
+        ],
+        "description": "Comptes bot-maia-<elo> actifs du registre, triés par Elo (#320)."
       },
       "HardwareStatus": {
         "type": "object",

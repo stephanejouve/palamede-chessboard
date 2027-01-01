@@ -39,4 +39,21 @@ SCHEMAS: dict[str, dict] = {
         },
         ["openings"],
     ),
+    "MaiaBots": _obj(
+        {
+            "bots": {
+                "type": "array",
+                "items": _obj(
+                    {
+                        "player_id": {"type": "string"},
+                        "display_name": {"type": "string"},
+                        "elo": {"type": "integer"},
+                    },
+                    ["player_id", "display_name", "elo"],
+                ),
+            }
+        },
+        ["bots"],
+        "Comptes bot-maia-<elo> actifs du registre, triés par Elo (#320).",
+    ),
 }
